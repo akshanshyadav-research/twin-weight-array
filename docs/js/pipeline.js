@@ -218,7 +218,7 @@ var Pipeline = (function () {
         var fresh = of >= tile; box(X, Y - rh / 2 + 1.5, w, rh - 3, 2.5); fill(how === "waits" ? "#fff" : how === "stored" ? (set ? "#b5d9a8" : "#dff0da") : rgb((fresh ? NEW : OLD)[set])); if (how === "waits") g.setLineDash([3, 2]);
         line(how === "used" ? INK : how === "waits" ? EDGE : how === "stored" ? "#8cbf7a" : "rgba(26,26,26,.3)", how === "used" ? 2 : 1); g.setLineDash([]); if (w > 34) digits(v, X + w / 2, Y + 4, w < 45 ? 9.6 : size, how === "waits" ? SOFT : set && fresh && how !== "stored" ? "#fff" : INK);
       }
-      var moving = [];
+      var moving = [];                                              // weights on their way: value, from, to, height, tile, set, width and look at the start
       for (i = N - 1; i >= 0; i--) {
         var row = marked.chain * N + i, q = row * COLUMNS + col, y = Z.y + 50 + (N - 1 - i) * rh + rh / 2, did = now.did[q], has = now.tile[q], took = now.took[q], runs = did > 0, later = fast <= 0.5 && p > 0 && then.did[q] > 0, comes = later ? then.took[q] : 0;
         var after = runs ? has + 1 : c < r.length ? 0 : r.tiles, fresh = later && (!runs || then.row[q] !== now.row[q] || then.tile[q] !== has);      // after: the tile whose weights come next
@@ -229,10 +229,10 @@ var Pipeline = (function () {
           g.globalAlpha = comes === 2 ? 1 - p : 1; if (runs && !(took === 1 && has === 0)) chip(now.A2[q], a2, y, wA, took === 1 ? has - 1 : has, 0, did === 2 ? "used" : ""); else empty(a2, y, wA);
           g.globalAlpha = comes === 1 ? 1 - p : 1; if (runs && comes !== 2) chip(now.A1[q], a1, y, wA, has, took === 1 ? 0 : 1, did === 3 || did === 5 ? "used" : ""); else empty(a1, y, wA); g.globalAlpha = 1;
           for (z = 0; z < 2; z++) { var of = runs && took === 1 && z === 1 ? has : after, X = nx + z * (wN + 3); if (loaded(of, z, row, c) && comes !== z + 1) chip(W(of, z, row, col), X, y, wN, of, z, own ? "stored" : "waits"); else { box(X, y - rh / 2 + 1.5, wN, rh - 3, 2); line(own ? "#d9e8d4" : "#e3e7ec", 0.8); } }
-          if (comes) moving.push([W(then.tile[q], comes - 1, row, col), nx + (comes - 1) * (wN + 3), a1, y, then.tile[q], comes - 1]); if (comes === 2) moving.push([now.A1[q], a1, a2, y, then.tile[q], 0]);
+          if (comes) moving.push([W(then.tile[q], comes - 1, row, col), nx + (comes - 1) * (wN + 3), a1, y, then.tile[q], comes - 1, wN, own ? "stored" : "waits"]); if (comes === 2) moving.push([now.A1[q], a1, a2, y, then.tile[q], 0, wA, ""]);
         } else {
           g.globalAlpha = comes ? 1 - p : 1; if (runs) chip(now.A2[q], a2, y, wA, has, 0, did === 2 ? "used" : ""); else empty(a2, y, wA); g.globalAlpha = 1;
-          if (loaded(after, 0, row, c) && !comes) chip(W(after, 0, row, col), a1, y, wA, after, 0, "waits"); else empty(a1, y, wA); if (comes) moving.push([W(then.tile[q], 0, row, col), a1, a2, y, then.tile[q], 0]);
+          if (loaded(after, 0, row, c) && !comes) chip(W(after, 0, row, col), a1, y, wA, after, 0, "waits"); else empty(a1, y, wA); if (comes) moving.push([W(then.tile[q], 0, row, col), a1, a2, y, then.tile[q], 0, wA, "waits"]);
         }
         if (did === 1) write("idle", big ? pr + 84 : su + wS / 2, y + 4, "12px " + SANS, SOFT, big ? "right" : "center");
         if (did > 1) {
@@ -241,7 +241,7 @@ var Pipeline = (function () {
           if (i === N - 1) write((big ? "\u2191 to Y, row " : "\u2191 Y, row ") + (now.row[q] + 1) + ", column " + (Math.floor(has / r.blocks) * COLUMNS * r.work + (did >> 2) * COLUMNS + col + 1), su + wS, Z.y + 20, "12px " + SANS, SUM, "right");
         }
       }
-      moving.forEach(function (a) { g.globalAlpha = Math.min(1, 4 * p); chip(a[0], a[1] + (a[2] - a[1]) * p, a[3], wA, a[4], a[5], ""); g.globalAlpha = 1; });
+      moving.forEach(function (a) { var X = a[1] + (a[2] - a[1]) * p, w = a[6] + (wA - a[6]) * p, seen = a[7] ? Math.min(1, 3 * p) : 1; if (seen < 1) chip(a[0], X, a[3], w, a[4], a[5], a[7]); g.globalAlpha = seen; chip(a[0], X, a[3], w, a[4], a[5], ""); g.globalAlpha = 1; });      // never invisible, only the look changes
     }
 
     /* ---- the comparison: a line runs over Y, and 16 results of one column are shown with those of the ordinary multiplication */
