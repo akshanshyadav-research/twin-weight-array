@@ -1,0 +1,5 @@
+array,lut,lut_used_as_memory,ff,bram,dsp,uram_activations,ff_next_weights,lut_next_weights,ff_activations,lut_activations,ff_partial_sums,lut_partial_sums,ff_control,lut_control,whole_design_lut,whole_design_ff,setup_slack_ns,hold_slack_ns
+Base-300,3374,852,21254,16,1024,15,852,2,16384,544,2560,2516,1458,312,6868,28343,0.027,0.011
+Base-600,6805,699,57067,32,1024,29,868,2,41484,1156,12800,5408,1915,239,11088,68441,0.012,0.01
+Base-2W,15010,778,67387,32,1024,15,33736,8696,16384,512,12872,5408,4395,394,19315,75660,0.018,0.006
+TWA,10937,3251,42049,32,1024,15,8750,4714,16384,512,12800,5408,4115,304,15234,50329,0.006,0.011

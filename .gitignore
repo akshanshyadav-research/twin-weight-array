@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+results/my_board/
+.DS_Store

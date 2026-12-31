@@ -1,0 +1,6 @@
+# keep these files byte for byte, because their checksums are compared
+*.bit   -text -diff
+*.hwh   -text -diff
+*.woff2 -text -diff
+board/bitstreams/SHA256SUMS -text
+results/raw/*.txt -text

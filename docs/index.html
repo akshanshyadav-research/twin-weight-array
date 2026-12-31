@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Both Weights Work: the Twin-Weight Array</title>
+<meta name="description" content="A systolic array in which both weights of every cell compute and are replaced without stopping the array. Explained with moving diagrams, measured on an AMD ZCU104 board.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='6.6' height='12' rx='1' fill='%238fc2fa'/%3E%3Crect x='8.4' y='2' width='6.6' height='12' rx='1' fill='%231f66c1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script defer src="js/model.js"></script>
+<script defer src="js/results-data.js"></script>
+<script defer src="js/ui.js"></script>
+<script defer src="js/scenes.js"></script>
+<script defer src="js/results.js"></script>
+<script defer src="js/main.js"></script>
+</head>
+<body id="top">
+
+<header class="bar"><div class="wrap">
+  <a class="name" href="#top">Twin-Weight Array</a>
+  <nav aria-label="Sections">
+    <a href="#basics">Basics</a><a href="#problem">The problem</a><a href="#cell">The cell</a><a href="#replacement">The replacement</a><a href="#array">The array</a><a href="#results">Results</a><a href="#check">Check it yourself</a><a href="#film">Film</a>
+  </nav>
+  <button type="button" id="motion">Stop motion</button>
+</div></header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <h1>Both Weights Work</h1>
+    <p class="sub">In-place weight replacement for double-clocked systolic arrays</p>
+    <div class="cols">
+      <div>
+        <p class="lead">A systolic array is a grid of small cells that multiplies large matrices, which is the main work in a neural network. In many of these arrays, every cell stores two weights, but only one of them computes while the other one waits. In the <b>Twin-Weight Array (TWA)</b>, both weights compute, and they are replaced without stopping the array.</p>
+        <div class="actions"><a class="go first" href="#basics">See how it works</a><a class="go" href="#film">Watch the film</a><a class="go" data-repo="" href="../">Files and scripts</a></div>
+      </div>
+      <dl class="facts">
+        <div><dt>2&times;</dt><dd>the throughput with the same input values per cycle: 614 instead of 307 billion operations per second</dd></div>
+        <div><dt>&minus;38%</dt><dd>flip-flops and 27% fewer lookup tables than an equally fast array with waiting weights</dd></div>
+        <div><dt>0 wrong</dt><dd>of 1,048,576 results that were compared on the FPGA board</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="strips" id="strips">
+    <div class="wrap label"><b>Conventional array with a doubled clock</b><span>idle in every second cycle, because no new input value has arrived</span></div>
+    <canvas id="strip-one" role="img" aria-label="Sixteen multipliers of a conventional array over time. Every second square is white, which means idle."></canvas>
+    <div class="wrap label"><b>Twin-Weight Array with the same clock and the same input values</b><span>never idle, not even while the weights are replaced</span></div>
+    <canvas id="strip-two" role="img" aria-label="Sixteen multipliers of the Twin-Weight Array over time. Every square is filled."></canvas>
+    <div class="wrap"><ul class="legend">
+      <li>One column = one clock cycle, one row = one of 16 multipliers</li>
+      <li><i style="background:#c8cdd5"></i><i style="background:#8fc2fa"></i>first weight computes</li>
+      <li><i style="background:#8d96a3"></i><i style="background:#1f66c1"></i>second weight computes</li>
+      <li><i style="border:1px solid #c3c9d1"></i>idle</li>
+      <li>From gray to blue: all weights are replaced (every ten input values here, to fit the picture)</li>
+    </ul></div>
+  </div>
+</div>
+
+<section id="basics"><div class="wrap">
+  <h2>How a systolic array multiplies two matrices</h2>
+  <p class="intro">Every cell keeps one <span class="w">weight</span>. Input values, called <span class="a">activations</span>, enter on the left and move to the right. In every cycle, each cell multiplies its weight by the activation that is passing and adds the product to a <span class="s">partial sum</span>, which moves up to the next cell. The finished numbers of the result leave at the top.</p>
+  <figure class="fig" id="f-basic">
+    <div class="stage two uneven">
+      <div class="scroll" id="basic"></div>
+      <div class="mats">
+        <table class="x"><caption>X, activations<span>one row per cycle</span></caption><tr><td>1<td>2<td>1<tr><td>3<td>1<td>2<tr><td>2<td>3<td>1<tr><td>1<td>2<td>3</table>
+        <table class="wm"><caption>W, weights<span>one number per cell</span></caption><tr><td>2<td>1<td>3<tr><td>1<td>4<td>2<tr><td>3<td>2<td>1</table>
+        <table class="y"><caption>Y = X &middot; W<span>fills as the sums arrive</span></caption><tbody id="basic-y"></tbody></table>
+      </div>
+    </div>
+    <p class="now"></p><div class="player"></div>
+  </figure>
+  <figcaption>The first row of W sits in the lowest cells, because the sums start there.</figcaption>
+  <div class="two after" style="align-items:center">
+    <p>Real weight matrices are much larger than the array. They are divided into blocks, called <b>tiles</b>, which the array computes one after another. Whenever it has finished a tile, all of its weights must be replaced by those of the next one. At this point, existing arrays lose either hardware or time.</p>
+    <figure id="f-tiles" style="margin:0"><div id="tiles"></div></figure>
+  </div>
+</div></section>
+
+<section id="problem"><div class="wrap">
+  <h2>Two reasons why a part of the array waits</h2>
+  <div class="two">
+    <div>
+      <h3>Issue 1: either a weight or the array waits</h3>
+      <p>In Google&rsquo;s original TPU <a href="#ref">[1]</a> and in Gemmini <a href="#ref">[2]</a>, every cell has a second register that holds the next weight. This weight only waits. IBM&rsquo;s RaPiD <a href="#ref">[7]</a> avoids the second register, but its array stops until the new weights are loaded.</p>
+      <figure class="fig" id="f-issue1"><div class="stage scroll" id="issue1"></div></figure>
+    </div>
+    <div>
+      <h3>Issue 2: a faster clock requires more activations</h3>
+      <p>The multipliers can run at twice the clock of the logic around them. However, every multiplication requires a new activation. If the activations do not arrive faster as well, the multipliers are idle in every second cycle.</p>
+      <figure class="fig" id="f-issue2"><div class="stage scroll" id="issue2"></div></figure>
+    </div>
+  </div>
+  <p class="after">We measured Issue 2 on the board. A conventional array with 1,024 multipliers reaches 307 GMAC/s at 300 MHz. With the multipliers at 600 MHz and the same activations, it still reaches only 307 GMAC/s. (One GMAC/s is one billion multiplications with an addition per second.)</p>
+  <p>The two issues can solve each other. The second register is already there, and the multiplier has a free cycle. TWA lets the waiting weight compute in the free cycle.</p>
+  <h3>The solution in three contributions</h3>
+  <ol class="three">
+    <li><a href="#cell">Twin-Weight Cell</a>Both weights of a cell compute. Every activation is multiplied by both of them, so that a doubled clock requires no additional activations. <b>Solves Issue 2.</b></li>
+    <li><a href="#replacement">In-Place Weight Replacement</a>Each cell receives its new weights directly after the last use of the old ones. No weight waits in a cell, and the array does not stop. <b>Solves Issue 1.</b></li>
+    <li><a href="#results">Hardware Evaluation</a>Four arrays on the same board show twice the throughput with the same activations, and fewer lookup tables and flip-flops than an equally fast array with waiting registers.</li>
+  </ol>
+</div></section>
+
+<section id="cell"><div class="wrap">
+  <span class="kind">Contribution 1</span>
+  <h2>The Twin-Weight Cell uses every activation twice</h2>
+  <p class="intro">On the FPGA, a cell is one arithmetic block (DSP) with a multiplier, an adder, and two input registers, A1 and A2. An activation stays in the cell for one logic cycle at 300 MHz, which lasts two DSP cycles at 600 MHz. In the Twin-Weight Cell, it is multiplied by <i>w</i><sub>0</sub> in the first and by <i>w</i><sub>1</sub> in the second DSP cycle.</p>
+  <figure class="fig" id="f-cells">
+    <div class="stage two">
+      <div><p class="boxtitle">Conventional cell<small>one weight computes, the other one waits</small></p><div id="cell-one"></div></div>
+      <div><p class="boxtitle">Twin-Weight Cell<small>both weights compute</small></p><div id="cell-two"></div></div>
+    </div>
+    <p class="now"></p><div class="player"></div>
+  </figure>
+  <p class="after">The products of <i>w</i><sub>0</sub> and <i>w</i><sub>1</sub> belong to different results. Their sums never mix, because they climb through the chain one behind the other. The multiplier is busy in every DSP cycle, although the activations arrive only at half of its speed. <span class="result">This solves Issue 2.</span></p>
+</div></section>
+
+<section id="replacement"><div class="wrap">
+  <span class="kind">Contribution 2</span>
+  <h2>In-Place Weight Replacement: new weights arrive directly after the last use of the old ones</h2>
+  <p class="intro">When both registers compute, no register is left in which the next weights could wait. TWA therefore uses a property of the array itself. The sums climb by one cell per cycle, so each cell finishes a tile exactly one cycle after the cell below it. The last use of every weight is known in advance, and the new weights are delivered at the same pace.</p>
+
+  <h3>Inside one cell</h3>
+  <p>The new tile begins in cycle <i>e</i>. One new weight per cycle enters register A1, and the first one moves on to A2.</p>
+  <figure class="fig" id="f-replace">
+    <div class="stage two uneven2"><div id="rep-cell"></div><div class="scroll" id="rep-time"></div></div>
+    <p class="now"></p><div class="player"></div>
+  </figure>
+  <figcaption>The thick frame marks the register that the multiplier uses. <i>w</i><sub>0</sub> and <i>w</i><sub>1</sub> are the old weights, <i>w</i><sub>0</sub>&prime; and <i>w</i><sub>1</sub>&prime; the new ones.</figcaption>
+
+  <h3>Along a chain of 16 cells</h3>
+  <p>The next weights wait in a small <b>Edge Memory</b>, which 16 cells share. Two <b>Weight Buses</b> carry them to the cells. Each cell repeats the steps of the cell below it one cycle later, so the change from the old to the new tile climbs through the chain like a wave.</p>
+  <figure class="fig" id="f-chain">
+    <div class="stage two uneven"><div class="scroll" id="chain-cells"></div><div class="scroll" id="chain-time"></div></div>
+    <p class="now"></p><div class="player"></div>
+  </figure>
+  <figcaption>Left: the registers of all 16 cells, the two buses, and the two halves of the Edge Memory. The number in an orange circle is the row of the activation matrix; the new tile begins with row 0. Right: one row per cell and one column per DSP cycle. No square stays empty, so loading and computation overlap completely.</figcaption>
+
+  <h3>Why two buses are needed</h3>
+  <p>A bus carries one weight per DSP cycle, but every cell needs two new weights in two successive cycles. As the next cell starts only one cycle later, two cells need a weight at the same time. TWA has one bus for the even and one for the odd cells.</p>
+  <figure class="fig" style="max-width:49rem"><div class="stage">
+    <div class="switch" id="bus-switch" role="group" aria-label="Number of buses"><button type="button" aria-pressed="true">One bus</button><button type="button" aria-pressed="false">Two buses</button></div>
+    <div class="scroll" id="buses" style="margin-top:1.1rem"></div>
+  </div></figure>
+  <p class="after">No weight waits in a cell, and no cell waits for a weight. <span class="result">This solves Issue 1.</span></p>
+
+  <h3>Compared with other arrays</h3>
+  <p>All arrays in the table are weight-stationary, i.e., the weights stay in the cells while the activations pass. To the best of our knowledge, TWA is the first such array in which loading and computation overlap completely without a waiting weight in the cells.</p>
+  <div class="tablewrap" style="max-width:58rem"><table class="data words"><caption>Weight registers per cell (Table I of the letter)</caption>
+    <thead><tr><th scope="col">Array</th><th scope="col">Registers that compute</th><th scope="col">Registers that wait</th><th scope="col">Loads while computing</th><th scope="col">Uses of an activation</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Google TPU <a href="#ref">[1]</a></th><td>1</td><td>1</td><td>yes</td><td>1</td></tr>
+      <tr><th scope="row">Gemmini <a href="#ref">[2]</a></th><td>1</td><td>1</td><td>yes</td><td>1</td></tr>
+      <tr><th scope="row">RASA-DB <a href="#ref">[3]</a></th><td>1</td><td>1</td><td>yes</td><td>1</td></tr>
+      <tr><th scope="row">Li <i>et al.</i> <a href="#ref">[4]</a></th><td>1</td><td>1</td><td>yes</td><td>1</td></tr>
+      <tr><th scope="row">Libano <i>et al.</i> <a href="#ref">[5]</a></th><td>1</td><td>0</td><td>no</td><td>1</td></tr>
+      <tr><th scope="row">IBM patent&nbsp;appl. <a href="#ref">[6]</a></th><td>2</td><td>0</td><td>no</td><td>2</td></tr>
+      <tr class="ours"><th scope="row">TWA</th><td>2</td><td>0</td><td>yes</td><td>2</td></tr>
+    </tbody></table></div>
+  <figcaption>The next weights of TWA wait in the Edge Memory outside the cells.</figcaption>
+</div></section>
+
+<section id="array"><div class="wrap">
+  <h2>The complete array: 1,024 cells that never stop</h2>
+  <p class="intro">TWA has 16 columns with four chains of 16 cells each. The change of the tile enters all four chains of the first column from below and reaches the next column one logic cycle later. Within 47 DSP cycles, all 2,048 weights are replaced, while every cell keeps computing.</p>
+  <figure class="fig" id="f-array">
+    <div class="stage scroll big" id="array-box"><div id="array-svg"></div></div>
+    <p class="now"></p><div class="player"></div>
+  </figure>
+  <ol class="parts after">
+    <li data-part="act"><span class="n">1</span><span><b>Activation Buffer.</b> Delivers 64 activations per logic cycle, one per row. Every activation passes through all 16 columns.</span></li>
+    <li data-part="load"><span class="n">2</span><span><b>Weight Loader.</b> Writes the next tile into the Edge Memories: 2,048 weights in 128 logic cycles.</span></li>
+    <li data-part="edge"><span class="n">3</span><span><b>Edge Memory.</b> A small memory of lookup tables beside every chain. One half delivers the weights (dark green) while the other half is filled for the next tile.</span></li>
+    <li><span class="n">4</span><span><b>Weight Buses.</b> Two per chain, one for the even and one for the odd cells (see the chain above).</span></li>
+    <li><span class="n">5</span><span><b>Registers A1 and A2.</b> Hold the two weights that compute. They are part of every DSP.</span></li>
+    <li><span class="n">6</span><span><b>Multiplexer.</b> Selects A1 or A2 in every DSP cycle. It is part of the DSP as well.</span></li>
+    <li><span class="n">7</span><span><b>Adder.</b> Adds the product to the partial sum from the cell below.</span></li>
+    <li data-part="acc"><span class="n">8</span><span><b>Accumulator.</b> Adds the sums of the four chains and of successive tiles and writes the results to the Output Buffer.</span></li>
+  </ol>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <span class="kind">Contribution 3</span>
+  <h2>Hardware Evaluation: measured on an AMD ZCU104 board</h2>
+  <p class="intro">TWA is compared with three arrays of the same size. All four have 1,024 DSPs, multiply 16-bit integers, and use the same memory, control, and accumulator modules and the same implementation settings.</p>
+  <ul class="arrays">
+    <li><b>Base-300</b><div class="regs"><span class="on">works</span><span class="off">waits</span></div>A conventional array at 300 MHz. As in the original TPU, one weight computes and one waits in every cell.</li>
+    <li><b>Base-600</b><div class="regs"><span class="on">works</span><span class="off">waits</span></div>The same array with the DSPs at 600 MHz.</li>
+    <li><b>Base-2W</b><div class="regs"><span class="on">works</span><span class="on">works</span><span class="off">waits</span><span class="off">waits</span></div>Two weights compute, and the next two wait in registers beside every DSP.</li>
+    <li class="ours"><b>TWA</b><div class="regs"><span class="on">works</span><span class="on">works</span></div>Two weights compute and are replaced in place.</li>
+  </ul>
+
+  <h3>One matrix product, slowed down</h3>
+  <p>All arrays multiply a 256 &times; 256 activation matrix by a 256 &times; 512 weight matrix. One microsecond on the board takes a tenth of a second here.</p>
+  <figure class="fig" id="f-race"><div class="race" id="race"></div><p class="now"></p><div class="player"></div></figure>
+
+  <h3>Effect of the two contributions</h3>
+  <p>Two working weights double the throughput. The in-place replacement then saves 74% of the flip-flops and 46% of the lookup tables that Base-2W requires for the next weights.</p>
+  <div class="charts">
+    <div class="chart"><p class="boxtitle">Throughput with 64 activations per logic cycle<small>GMAC/s, more is better</small></p><div id="eff-a"></div></div>
+    <div class="chart"><p class="boxtitle">Flip-flops that store and deliver the next weights<small>fewer is better</small></p><div id="eff-b"></div></div>
+    <div class="chart"><p class="boxtitle">Lookup tables that store and deliver the next weights<small>fewer is better</small></p><div id="eff-c"></div></div>
+  </div>
+  <figcaption>Base-300 and Base-600 require almost no logic for the next weight, because it waits inside the DSP. There, however, it occupies the register that could compute.</figcaption>
+
+  <h3>The factor of two holds at every clock</h3>
+  <p>Both arrays receive 64 activations per logic cycle.</p>
+  <figure><div class="scroll" id="clocks" style="max-width:52rem"></div></figure>
+
+  <h3>TWA against each baseline</h3>
+  <div class="switch" id="diff-switch" role="group" aria-label="Baseline"></div>
+  <p id="diff-say" style="margin-top:1.1rem;min-height:3.4em"></p>
+  <div class="diff" id="diff"></div>
+
+  <h3>All numbers</h3>
+  <div class="tablewrap"><table class="data" id="table2"><caption>Four INT16 arrays with 1,024 DSPs</caption></table></div>
+  <figcaption>Lookup tables (LUTs) and flip-flops (FFs) are the logic elements of an FPGA, BRAMs and URAMs are its memory blocks, and DSPs its arithmetic blocks. A MAC operation is one multiplication and one addition. LUTs, FFs, and BRAMs are given without the test logic and come from the implementation reports. Power is measured at the 12 V input of the whole board, averaged over three measurements. All tables, including power at four clock frequencies, are in <a data-repo="results/TABLES.md" href="../results/TABLES.md">results/TABLES.md</a>, and the raw output of the board is in <a data-repo="results/raw/" href="../results/raw/">results/raw</a>.</figcaption>
+
+  <h3>What it costs, and what was not tested</h3>
+  <ul class="costs">
+    <li><b>More lookup tables than Base-600</b>TWA requires 61% more lookup tables, mainly for the Edge Memory and the multiplexers of the Weight Buses. This corresponds to 1.8% of the FPGA.</li>
+    <li><b>No power advantage over Base-2W</b>TWA consumes 0.21 W more. The in-place replacement saves logic. The second working weight saves power and activations.</li>
+    <li><b>Short tiles wait for the Weight Loader</b>The array computes without a gap if the activation matrix has at least 128 rows. With 96 rows it computes in 75% of the cycles, with 64 rows in 50%.</li>
+    <li><b>A test of the array, not of a complete network</b>The matrices come from the memory on the chip. A complete neural network and the transfer from external memory were not measured.</li>
+  </ul>
+</div></section>
+
+<section id="check"><div class="wrap">
+  <h2>Check it yourself</h2>
+  <p class="intro">There are three ways, from one click to your own measurement on a board.</p>
+
+  <h3>In this browser</h3>
+  <p>The button multiplies two matrices of random numbers, 256 &times; 256 and 256 &times; 512, on a model of the chosen array. The model simulates every register in every DSP cycle. All results are then compared with an ordinary multiplication.</p>
+  <div class="try">
+    <div class="line">
+      <label>Array <select id="run-array"><option value="TWA">TWA</option><option value="Base-2W">Base-2W</option><option value="Base-600">Base-600, 128 activations</option><option value="Base-600/64">Base-600, only 64 activations</option><option value="Base-300">Base-300</option></select></label>
+      <label><input type="checkbox" id="run-damage"> Flip one bit of one weight on purpose</label>
+      <button type="button" id="run">Multiply now</button>
+    </div>
+    <div class="progress"><div id="run-bar"></div></div>
+    <div id="outcome" aria-live="polite"><p>131,072 results will be computed and compared. This takes a few seconds.</p></div>
+  </div>
+
+  <h3>On any computer</h3>
+  <p>One script checks the circuit files, runs the model of the four arrays, compares it with the simulation of the implemented circuit and with the counters of the board, and computes every number of the letter again from the raw files. It requires Python 3.8 or newer and NumPy and takes less than a minute.</p>
+  <div class="code"><pre><span data-copy>python3 check.py</span></pre></div>
+
+  <h3>On a ZCU104 board</h3>
+  <p>The repository contains the four circuits as they ran on the board. One command copies them to a ZCU104 with the PYNQ image, runs the tests, and prints your numbers next to ours. The correctness test takes two minutes, all tests take about 23 minutes.</p>
+  <div class="code"><pre><span data-copy>python3 board/run_from_pc.py 192.168.2.99 check
+python3 board/run_from_pc.py 192.168.2.99 all</span></pre></div>
+  <ul class="files">
+    <li><a data-repo="board/README.md" href="../board/README.md">Test method</a><br>Setup of the board, what each test does, expected output, and the registers of the circuits</li>
+    <li><a data-repo="board/bitstreams/" href="../board/bitstreams/">Circuits</a><br>Bitstreams of Base-300, Base-600, Base-2W, and TWA with checksums</li>
+    <li><a data-repo="board/" href="../board/">Upload and test scripts</a><br>From your computer or directly on the board, with an emulated board for a trial run</li>
+    <li><a data-repo="model/twa_model.py" href="../model/twa_model.py">Model in Python</a><br>Every register of the four arrays, with the rules of the replacement as checks</li>
+    <li><a data-repo="model/hardware_record.csv" href="../model/hardware_record.csv">Record of the circuit</a><br>All 16 DSPs of a chain during a replacement, from the simulation of the implemented circuit</li>
+    <li><a data-repo="results/" href="../results/">Results</a><br>Raw output of the board, tables, and the script that makes them</li>
+  </ul>
+</div></section>
+
+<section id="film"><div class="wrap">
+  <h2>The idea as a short film</h2>
+  <figure><video controls preload="none" poster="media/poster.png" width="1280" height="720"><source src="media/twin-weight-array.mp4" type="video/mp4"></video></figure>
+  <figcaption>Without sound. <a href="media/twin-weight-array.mp4" download>Download the film (MP4)</a>, for example for a talk.</figcaption>
+</div></section>
+</main>
+
+<footer><div class="wrap two">
+  <div>
+    <h2>About this page</h2>
+    <p style="margin-top:0.8rem">The Verilog sources of the arrays are not part of the repository. The circuits are included as bitstreams.</p>
+    <p>The diagrams on this page follow the same rules as the model, which agrees with the simulation of the implemented circuit in every register and every cycle of the record.</p>
+  </div>
+  <div>
+    <h2 id="ref">References</h2>
+    <ol>
+      <li>N. P. Jouppi <i>et al.</i>, &ldquo;In-datacenter performance analysis of a tensor processing unit,&rdquo; <i>ISCA</i>, 2017.</li>
+      <li>H. Genc <i>et al.</i>, &ldquo;Gemmini: Enabling systematic deep-learning architecture evaluation via full-stack integration,&rdquo; <i>DAC</i>, 2021.</li>
+      <li>G. Jeong <i>et al.</i>, &ldquo;RASA: Efficient register-aware systolic array matrix engine for CPU,&rdquo; <i>DAC</i>, 2021.</li>
+      <li>J. Li <i>et al.</i>, &ldquo;Revealing untapped DSP optimization potentials for FPGA-based systolic matrix engines,&rdquo; <i>FPL</i>, 2024.</li>
+      <li>F. Libano <i>et al.</i>, &ldquo;Efficient error detection for matrix multiplication with systolic arrays on FPGAs,&rdquo; <i>IEEE Trans. Comput.</i>, 2023.</li>
+      <li>C.-Y. Chen <i>et al.</i>, &ldquo;Matrix multiplication on a systolic array,&rdquo; U.S. Patent Appl. 2019/0236113 A1, 2019.</li>
+      <li>S. Venkataramani <i>et al.</i>, &ldquo;RaPiD: AI accelerator for ultra-low precision training and inference,&rdquo; <i>ISCA</i>, 2021.</li>
+    </ol>
+  </div>
+</div></footer>
+<noscript><style>.strips, .player, .now, .stage, .try, .race, .charts, #diff, #diff-switch, #motion { display: none !important; }</style><p style="padding:1rem;background:#fff2cc">The moving diagrams require JavaScript. The film above works without it.</p></noscript>
+</body>
+</html>
