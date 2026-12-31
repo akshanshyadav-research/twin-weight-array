@@ -6,7 +6,7 @@ This repository accompanies the letter *Both Weights Work: In-Place Weight Repla
 
 A weight-stationary systolic array must replace all of its weights for every block (tile) of the weight matrix. Existing arrays either keep the next weight in a second register of every cell, where it only waits, or stop until the new weights are loaded. In TWA, both registers of a cell compute, and the new weights overwrite the old ones directly after their last use.
 
-**Website: <https://akshanshyadav-research.github.io/twin-weight-array/>**. It explains the technique step by step with diagrams that can be stopped and stepped, shows all results, and can compute the complete matrix product of the letter in the browser. It also works without an internet connection: download the repository and open `docs/index.html` in a browser. The [film](docs/media/twin-weight-array.mp4) shows the idea in one minute.
+**Website: <https://akshanshyadav-research.github.io/twin-weight-array/>**. It explains the technique step by step with diagrams that can be stopped and stepped, shows all results, and can compute the complete matrix product of the letter in the browser. It also works without an internet connection: download the repository and open `docs/index.html` in a browser.
 
 ## Results
 
@@ -91,7 +91,7 @@ python3 board/run_from_pc.py 192.168.2.99 all        # correctness, speed, and p
 
 | Folder or file | Content |
 |---|---|
-| [docs/](docs/) | Website, moving pictures, and film |
+| [docs/](docs/) | Website and moving pictures |
 | [board/](board/) | Bitstreams of the four arrays, scripts for the upload and the tests, emulated board for a trial run, method |
 | [results/](results/) | Raw output of our board, all tables, and the script that computes them |
 | [model/](model/) | Cycle-level model of the four arrays, record of the implemented circuit, count of the register bits |
