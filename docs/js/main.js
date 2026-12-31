@@ -25,20 +25,20 @@
   var stop = $("#motion"); function label() { stop.textContent = UI.stopped ? "Start motion" : "Stop motion"; } stop.addEventListener("click", function () { UI.motion(UI.stopped); label(); }); label();
 
   /* the full product in the browser */
-  var run = $("#run"), bar = $("#run-bar"), out = $("#outcome"), num = Results.num;
-  function random(n, seed) { var x = new Int16Array(n); for (var i = 0; i < n; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; x[i] = seed >> 16; } return x; }
-  run.addEventListener("click", function () {
-    var pick = $("#run-array").value.split("/"), name = pick[0], supply = pick[1] ? +pick[1] : 0, T = 256, K = 256, M = 512, seed = Date.now() | 0, X = random(T * K, seed), W = random(K * M, seed ^ 0x5bd1e995), used = W, before = performance.now(), work = 0;
-    if ($("#run-damage").checked) { used = W.slice(); used[(Math.random() * used.length) | 0] ^= 1; }
-    var r = Model.run(name, X, used, T, K, M, supply || undefined); run.disabled = true; run.textContent = "Computing \u2026"; out.innerHTML = "";
-    (function slice() {
-      var t0 = performance.now(); while (!r.done && performance.now() - t0 < 24) r.step(64); work += performance.now() - t0; bar.style.width = 100 * r.progress + "%"; if (!r.done) { setTimeout(slice, 0); return; }
-      var wrong = 0; for (var t = 0; t < T; t++) for (var m = 0; m < M; m++) { var y = 0; for (var k = 0; k < K; k++) y += X[t * K + k] * W[k * M + m]; if (y !== r.Y[t * M + m]) wrong++; }
-      var board = supply ? 0 : RESULTS.arrays[name].cycles, idle = Math.round(100 * r.idle / (r.idle + r.products));
-      out.innerHTML = "<dl><div><dt>Results compared with an ordinary multiplication</dt><dd>" + num(T * M) + (wrong ? "<small class=\"wrong\">" + num(wrong) + " wrong: the damaged weight was noticed</small>" : "<small>0 wrong</small>") + "</dd></div><div><dt>Duration in logic cycles</dt><dd>" + num(r.cycles) + "<small>" + (board ? (board === r.cycles ? "the board counted the same number" : "the board counted " + num(board)) : "about twice as many as with 128 activations") + "</small></dd></div><div><dt>Idle cells</dt><dd>" + idle + "%<small>of all cells and DSP cycles</small></dd></div><div><dt>Activations read</dt><dd>" + num(r.activations) + "<small>simulated in " + num(work / 1000, 1) + " s</small></dd></div></dl>";
-      run.disabled = false; run.textContent = "Multiply again"; void before;
-    })();
-  });
+  var run = $("#run"), out = $("#outcome"), num = Results.num;
+  function facts(list) { out.innerHTML = "<dl>" + list.map(function (f) { return "<div><dt>" + f[0] + "</dt><dd>" + f[1] + "<small" + (f[3] ? " class=\"" + f[3] + "\"" : "") + ">" + f[2] + "</small></dd></div>"; }).join("") + "</dl>"; }
+  var pipeline = Pipeline.connect({
+    figure: $("#f-run"), canvas: $("#pipe"), steps: document.querySelectorAll("#run-steps button"),
+    settings: function () { return { array: $("#run-array").value, numbers: $("#run-numbers").value, damage: $("#run-damage").checked }; },
+    begin: function () { out.innerHTML = "<p>131,072 results are computed and then compared. The result appears here.</p>"; run.textContent = UI.stopped ? "Multiply now" : "Multiply again"; },
+    done: function (job) {
+      var r = job.rec, board = job.supply ? 0 : RESULTS.arrays[job.name].cycles; run.textContent = "Multiply again";
+      facts([["Results compared with an ordinary multiplication", num(256 * 512), job.bad ? num(job.bad) + " wrong: the damaged weight was noticed" : "0 wrong", job.bad ? "wrong" : ""],
+        ["Duration in logic cycles", num(r.cycles), board ? (board === r.cycles ? "the board counted the same number" : "the board counted " + num(board)) : "about twice as many as with 128 activations"],
+        ["Idle cells", Math.round(100 * r.idle / (r.idle + r.products)) + "%", "of all cells and DSP cycles"], ["Activations read", num(r.activations), "simulated in " + num(job.work / 1000, 1) + " s"]]);
+    } });
+  run.addEventListener("click", function () { pipeline.start(true); });
+  ["#run-array", "#run-numbers", "#run-damage"].forEach(function (s) { $(s).addEventListener("change", function () { pipeline.start(!UI.stopped); }); });
 
   /* links to the files of the repository: on GitHub Pages they lead to GitHub, in a local copy to the folder */
   var m = /^([^.]+)\.github\.io$/.exec(location.hostname), project = location.pathname.split("/")[1], home = m && project ? "https://github.com/" + m[1] + "/" + project + "/" : "";

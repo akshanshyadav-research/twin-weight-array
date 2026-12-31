@@ -37,35 +37,38 @@ var UI = (function () {
     var s = el("svg", { viewBox: "0 0 24 24", width: 20, height: 20, "aria-hidden": "true" }, b); b._path = el("path", { d: ICON[name] }, s); b.addEventListener("click", click); return b;
   }
 
-  /* o: figure (element with .player and .now), from, to (cycles), rate (cycles per second), draw(t), say(c), label(c) */
+  /* o: figure (element with .player and .now), from, to (cycles), rate (cycles per second), draw(t), say(c), label(c)
+     If t is not a number of cycles: cycle(t) = the cycle that is shown, step(t, n) = the time n cycles later.  once: stop at the end.  eye: the element that must be on the screen */
   function player(o) {
-    var bar = o.figure.querySelector(".player"), now = o.figure.querySelector(".now"), last = null;
-    var me = { t: o.from, playing: false, visible: false, started: false, speed: 1, figure: o.figure };
-    button(bar, "back", "One cycle back", function () { me.pause(); me.go(Math.ceil(me.t - 1e-6) - 1); });
+    var bar = o.figure.querySelector(".player"), now = o.figure.querySelector(".now"), last = null, said = null;
+    var cycle = o.cycle || function (t) { return Math.floor(t + 1e-6); }, step = o.step || function (t, n) { return n < 0 ? Math.ceil(t - 1e-6) - 1 : Math.floor(t + 1e-6) + 1; };
+    var me = { t: o.from, playing: false, visible: false, started: false, speed: 1, figure: o.figure, eye: o.eye || o.figure };
+    button(bar, "back", "One cycle back", function () { me.pause(); me.go(step(me.t, -1)); });
     var play = button(bar, "play", "Play", function () { if (me.playing) me.pause(); else me.play(); });
-    button(bar, "next", "One cycle forward", function () { me.pause(); me.go(Math.floor(me.t + 1e-6) + 1); });
+    button(bar, "next", "One cycle forward", function () { me.pause(); me.go(step(me.t, 1)); });
     var range = html("input", "", bar); range.type = "range"; range.min = o.from; range.max = o.to; range.step = 0.01; range.setAttribute("aria-label", "Time");
     range.addEventListener("input", function () { me.pause(); me.t = +range.value; me.show(); });
-    range.addEventListener("change", function () { me.go(Math.round(me.t)); });
-    range.addEventListener("keydown", function (e) { var d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); me.pause(); me.go(Math.round(me.t) + d); } });
+    range.addEventListener("change", function () { if (!o.step) me.go(Math.round(me.t)); });
+    range.addEventListener("keydown", function (e) { var d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d) { e.preventDefault(); me.pause(); me.go(o.step ? step(me.t, d) : Math.round(me.t) + d); } });
     var clock = html("output", "", bar), rate = html("button", "pl-speed", bar, "1\u00d7"); rate.type = "button"; rate.title = "Speed"; rate.setAttribute("aria-label", "Change speed");
     rate.addEventListener("click", function () { me.speed = me.speed === 1 ? 2 : me.speed === 2 ? 0.5 : 1; rate.textContent = (me.speed === 0.5 ? "\u00bd" : me.speed) + "\u00d7"; });
     me.go = function (c) { me.t = Math.max(o.from, Math.min(o.to, c)); me.show(); };
     me.play = function () { me.playing = me.started = true; if (me.t >= o.to - 1e-6) me.t = o.from; play._path.setAttribute("d", ICON.pause); play.setAttribute("aria-label", "Pause"); play.title = "Pause"; };
     me.pause = function () { me.playing = false; me.started = true; play._path.setAttribute("d", ICON.play); play.setAttribute("aria-label", "Play"); play.title = "Play"; };
-    me.advance = function (dt) { me.t += dt * o.rate * me.speed; if (me.t >= o.to) me.t = o.from; me.show(); };
+    me.fit = function (to) { o.to = range.max = to; };
+    me.advance = function (dt) { me.t += dt * o.rate * me.speed; var end = me.t >= o.to; if (end) me.t = o.once ? o.to : o.from; me.show(); if (end && o.once) me.pause(); };
     me.show = function () {
-      var c = Math.floor(me.t + 1e-6); o.draw(me.t); if (document.activeElement !== range || me.playing || Math.abs(range.value - me.t) > 0.02) range.value = me.t;
+      var c = cycle(me.t); o.draw(me.t); if (document.activeElement !== range || me.playing || Math.abs(range.value - me.t) > 0.02) range.value = me.t;
       range.style.setProperty("--p", (100 * (me.t - o.from) / (o.to - o.from)).toFixed(1) + "%");
-      if (c !== last) { last = c; clock.textContent = o.label(c); range.setAttribute("aria-valuetext", o.label(c)); if (now && o.say) { now.setAttribute("aria-live", me.playing ? "off" : "polite"); now.innerHTML = "<span>" + o.say(c) + "</span>"; } }
+      if (c !== last) { last = c; clock.textContent = o.label(c); range.setAttribute("aria-valuetext", o.label(c)); var s = now && o.say ? o.say(c) : null; if (s !== said) { said = s; now.setAttribute("aria-live", me.playing ? "off" : "polite"); now.innerHTML = "<span>" + s + "</span>"; } }
     };
     me.show(); players.push(me); watch(me); return me;
   }
 
   /* diagrams run only while they are on the screen, and start by themselves the first time */
   var eye = window.IntersectionObserver ? new IntersectionObserver(function (list) {
-    list.forEach(function (e) { var p = e.target._player; p.visible = e.isIntersecting; if (p.visible && !p.started && !stopped) p.play(); }); }, { threshold: 0.35 }) : null;
-  function watch(p) { p.figure._player = p; if (eye) eye.observe(p.figure); else p.visible = true; }
+    list.forEach(function (e) { var p = e.target._player; p.visible = e.isIntersecting; if (p.visible && p.appear) p.appear(); if (p.visible && !p.started && !stopped) p.play(); }); }, { threshold: 0.35 }) : null;
+  function watch(p) { var e = p.eye || p.figure; e._player = p; if (eye) eye.observe(e); else p.visible = true; }
   var before = 0;
   function tick(now) { var dt = Math.min(0.1, (now - before) / 1000); before = now; players.forEach(function (p) { if (p.playing && p.visible) p.advance(dt); }); requestAnimationFrame(tick); }
   requestAnimationFrame(tick);

@@ -12,6 +12,7 @@
 <script defer src="js/ui.js"></script>
 <script defer src="js/scenes.js"></script>
 <script defer src="js/results.js"></script>
+<script defer src="js/pipeline.js"></script>
 <script defer src="js/main.js"></script>
 </head>
 <body id="top">
@@ -230,16 +231,20 @@
   <p class="intro">There are three ways, from one click to your own measurement on a board.</p>
 
   <h3>In this browser</h3>
-  <p>The button multiplies two matrices of random numbers, 256 &times; 256 and 256 &times; 512, on a model of the chosen array. The model simulates every register in every DSP cycle. All results are then compared with an ordinary multiplication.</p>
-  <div class="try">
+  <p>Here, a model of the array multiplies two complete matrices, 256&nbsp;&times;&nbsp;256 and 256&nbsp;&times;&nbsp;512, as on the board. Activations from X&nbsp;(1) enter the array from the left and weights from W&nbsp;(2) from below, the cells&nbsp;(3) multiply them, and the sums leave at the top and fill the result Y&nbsp;(4). The model simulates every register in every DSP cycle, and the animation shows the numbers in these registers. X consists of random numbers, and W was calculated so that a hidden picture appears in the product. At the end, all results are compared with an ordinary multiplication.</p>
+  <figure class="fig try" id="f-run">
     <div class="line">
       <label>Array <select id="run-array"><option value="TWA">TWA</option><option value="Base-2W">Base-2W</option><option value="Base-600">Base-600, 128 activations</option><option value="Base-600/64">Base-600, only 64 activations</option><option value="Base-300">Base-300</option></select></label>
-      <label><input type="checkbox" id="run-damage"> Flip one bit of one weight on purpose</label>
+      <label>Numbers <select id="run-numbers"><option value="picture">with a hidden picture</option><option value="random">only random</option></select></label>
+      <label><input type="checkbox" id="run-damage"> Flip one bit of one weight</label>
       <button type="button" id="run">Multiply now</button>
     </div>
-    <div class="progress"><div id="run-bar"></div></div>
-    <div id="outcome" aria-live="polite"><p>131,072 results will be computed and compared. This takes a few seconds.</p></div>
-  </div>
+    <div class="switch" id="run-steps" role="group" aria-label="Part of the multiplication"><button type="button">First cycles</button><button type="button">New weights</button><button type="button">All tiles</button><button type="button">Comparison</button></div>
+    <div class="stage"><canvas id="pipe" role="img" tabindex="0" aria-label="The complete multiplication: activations from X enter the array of 1,024 cells on the left, weights from W from below, and the sums leave at the top and fill Y. A marked chain of 16 cells is shown with the numbers in its registers. The arrow keys choose another chain."></canvas></div>
+    <p class="now"></p><div class="player"></div>
+    <div id="outcome" aria-live="polite"></div>
+  </figure>
+  <figcaption>Blue cells compute with the weights of the present tile and gray cells still with those of the previous one. White cells are idle or have not started yet. The next weights are beside the cells: in the Edge Memory of TWA (green), or in registers of every cell in the other arrays. In the enlarged chain, a thick frame marks the weight that the multiplier uses. Click on another chain to see its numbers, or point at a result in Y.</figcaption>
 
   <h3>On any computer</h3>
   <p>One script checks the circuit files, runs the model of the four arrays, compares it with the simulation of the implemented circuit and with the counters of the board, and computes every number of the letter again from the raw files. It requires Python 3.8 or newer and NumPy and takes less than a minute.</p>

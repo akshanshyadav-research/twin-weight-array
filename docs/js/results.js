@@ -76,5 +76,5 @@ var Results = (function () {
     var head = html("tr", "", html("thead", "", node)); html("th", "", head, "Array").scope = "col"; ORDER.forEach(function (a) { html("th", a === "TWA" ? "ours" : "", head, a).scope = "col"; }); var body = html("tbody", "", node);
     rows.forEach(function (r) { var tr = html("tr", "", body); html("th", "", tr, r[0]).scope = "row"; ORDER.forEach(function (a) { html("td", a === "TWA" ? "ours" : "", tr, String(r[1](a))); }); });
   }
-  return { race: race, effects: effects, compare: compare, clocks: clocks, table: table, num: num };
+  return { tip: show, untip: hide, race: race, effects: effects, compare: compare, clocks: clocks, table: table, num: num };
 })();
