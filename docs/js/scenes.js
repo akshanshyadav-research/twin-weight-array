@@ -7,18 +7,16 @@ var Scenes = (function () {
   function cycle(c) { return "DSP cycle " + (c < 0 ? "\u2212" : "") + Math.abs(c); }
   function V(s, prime) { return "<i>w</i><sub>" + s + "</sub>" + (prime ? "\u2032" : ""); }
 
-  /* ------------------------------------------------------------------ opening picture: what 16 multipliers do, cycle by cycle */
-  function strip(canvas, twin, tile) {
-    var COLORS = [["#c8cdd5", "#8d96a3"], ["#8fc2fa", "#1f66c1"]];
+  /* ------------------------------------------------------------------ opening picture: the same input values pass a conventional cell and a Twin-Weight Cell */
+  function opening(box, twin) {
+    var s = UI.svg(box, 300, 170, twin ? "Twin-Weight Cell: every input value is multiplied by both weights." : "Conventional cell: every input value is multiplied by one weight, the other weight waits."), X = [92, 208], y = 121;
+    var cell = el("rect", { x: 16, y: 2, width: 268, height: 166, rx: 7 }, s), links = [], boxes = [], balls = []; el("path", { "class": "wire act", d: "M0 " + y + "H300" }, s); text(s, 150, 160, "input values", "big act", "middle");
+    X.forEach(function (x, k) { links.push(el("path", { d: "M" + x + " " + y + "V80" }, s)); boxes.push(el("rect", { x: x - 53, y: 18, width: 106, height: 66, rx: 4 }, s)); var on = twin || !k; text(s, x, 47, "weight", "big" + (on && k ? " inv" : on ? "" : " soft"), "middle"); text(s, x, 70, on ? "computes" : "waits", "big" + (on && k ? " inv b" : on ? " b" : " soft"), "middle"); });
+    for (var n = 0; n < 3; n++) balls.push(el("circle", { cy: y, r: 14, "class": "disc" }, s));
     return function (t) {
-      var ratio = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight; if (!w) return;
-      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
-      var g = canvas.getContext("2d"), size = h / N, count = Math.ceil(w / size) + 1, now = Math.floor(t), shift = (t - now) * size; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, w, h);
-      for (var k = 0; k <= count; k++) for (var i = 0; i < N; i++) {
-        var s = now - k - i, x = w - (k + 1) * size - shift + size, y = h - (i + 1) * size, busy = twin || Model.even(s);
-        if (busy) { g.fillStyle = COLORS[mod(Math.floor(s / 2 / tile), 2)][Model.even(s) ? 0 : 1]; g.fillRect(x + 0.6, y + 0.6, size - 1.2, size - 1.2); }
-        else { g.strokeStyle = "#e6eaee"; g.lineWidth = 1; g.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3); }
-      }
+      var c = Math.floor(t + 1e-6), p = move(t - c), turn = mod(c, 2), busy = twin || !turn;
+      balls.forEach(function (b, n) { var q = turn + p + 2 * (n - 1); set(b, "cx", (X[0] + (X[1] - X[0]) * q).toFixed(1)); });      // two stops in the cell: under the first weight, under the second one
+      set(cell, "class", "cell" + (busy ? "" : " off")); X.forEach(function (x, k) { var on = twin || !k; set(boxes[k], "class", "reg " + (on ? "w1" + k + (k === turn ? " used" : "") : "waits")); set(links[k], "class", "wire" + (on && k === turn ? " act on" : " faint")); });
     };
   }
 
@@ -261,5 +259,5 @@ var Scenes = (function () {
     }
     return { from: from, to: to + 0.99, rate: 5, draw: draw, say: say, label: cycle, parts: parts };
   }
-  return { strip: strip, basic: basic, tiles: tiles, issue1: issue1, issue2: issue2, cells: cells, replace: replace, chain: chain, buses: buses, array: array, weight: V };
+  return { opening: opening, basic: basic, tiles: tiles, issue1: issue1, issue2: issue2, cells: cells, replace: replace, chain: chain, buses: buses, array: array, weight: V };
 })();

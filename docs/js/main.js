@@ -9,7 +9,7 @@
     var p = { t: still, playing: false, visible: false, started: false, figure: node, play: function () { p.playing = p.started = true; if (p.fresh !== false) { p.t = 0; p.fresh = false; } }, pause: function () { p.playing = false; p.started = true; }, advance: function (dt) { p.t += dt * rate; if (p.t >= to) p.t -= to; draw(p.t); }, show: function () { draw(p.t); } };
     draw(still); UI.players.push(p); UI.watch(p); window.addEventListener("resize", p.show); return p;
   }
-  var one = Scenes.strip($("#strip-one"), false, 10), two = Scenes.strip($("#strip-two"), true, 10); loop($("#strips"), function (t) { one(t); two(t); }, 7, 4000, 34);
+  var one = Scenes.opening($("#first-one"), false), two = Scenes.opening($("#first-two"), true); loop($("#first"), function (t) { one(t); two(t); }, 1, 2, 1);
   figure("#f-basic", Scenes.basic($("#basic"), $("#basic-y")));
   loop($("#f-tiles"), Scenes.tiles($("#tiles")), 1.1, 64, 20);
   loop($("#f-issue1"), Scenes.issue1($("#issue1")), 1.9, 19, 16); loop($("#f-issue2"), Scenes.issue2($("#issue2")), 1.35, 13.6, 12);

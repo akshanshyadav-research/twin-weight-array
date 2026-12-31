@@ -20,42 +20,25 @@
 <header class="bar"><div class="wrap">
   <a class="name" href="#top">Twin-Weight Array</a>
   <nav aria-label="Sections">
-    <a href="#basics">Basics</a><a href="#problem">The problem</a><a href="#cell">The cell</a><a href="#replacement">The replacement</a><a href="#array">The array</a><a href="#results">Results</a><a href="#check">Check it yourself</a><a href="#film">Film</a>
+    <a href="#basics">Basics</a><a href="#problem">The problem</a><a href="#cell">The cell</a><a href="#replacement">The replacement</a><a href="#array">The array</a><a href="#results">Results</a><a href="#check">Check it yourself</a>
   </nav>
   <button type="button" id="motion">Stop motion</button>
 </div></header>
 
 <main>
-<div class="hero">
-  <div class="wrap">
-    <h1>Both Weights Work</h1>
-    <p class="sub">In-place weight replacement for double-clocked systolic arrays</p>
-    <div class="cols">
-      <div>
-        <p class="lead">A systolic array is a grid of small cells that multiplies large matrices, which is the main work in a neural network. In many of these arrays, every cell stores two weights, but only one of them computes while the other one waits. In the <b>Twin-Weight Array (TWA)</b>, both weights compute, and they are replaced without stopping the array.</p>
-        <div class="actions"><a class="go first" href="#basics">See how it works</a><a class="go" href="#film">Watch the film</a><a class="go" data-repo="" href="../">Files and scripts</a></div>
-      </div>
-      <dl class="facts">
-        <div><dt>2&times;</dt><dd>the throughput with the same input values per cycle: 614 instead of 307 billion operations per second</dd></div>
-        <div><dt>&minus;38%</dt><dd>flip-flops and 27% fewer lookup tables than an equally fast array with waiting weights</dd></div>
-        <div><dt>0 wrong</dt><dd>of 1,048,576 results that were compared on the FPGA board</dd></div>
-      </dl>
+<div class="hero"><div class="wrap">
+  <h1>Both Weights Work</h1>
+  <div class="cols">
+    <div>
+      <p class="lead">A systolic array is a grid of small cells that multiplies large matrices for neural networks. In many of these arrays, every cell stores two weights, but one of them only waits. In the <b>Twin-Weight Array (TWA)</b>, both weights compute. This doubles the throughput with the same number of input values.</p>
+      <div class="actions"><a class="go first" href="#basics">See how it works</a><a class="go" data-repo="" href="../">Files and scripts</a></div>
+    </div>
+    <div class="first" id="first">
+      <div><p class="boxtitle">Conventional cell</p><div id="first-one"></div></div>
+      <div><p class="boxtitle">Twin-Weight Cell</p><div id="first-two"></div></div>
     </div>
   </div>
-  <div class="strips" id="strips">
-    <div class="wrap label"><b>Conventional array with a doubled clock</b><span>idle in every second cycle, because no new input value has arrived</span></div>
-    <canvas id="strip-one" role="img" aria-label="Sixteen multipliers of a conventional array over time. Every second square is white, which means idle."></canvas>
-    <div class="wrap label"><b>Twin-Weight Array with the same clock and the same input values</b><span>never idle, not even while the weights are replaced</span></div>
-    <canvas id="strip-two" role="img" aria-label="Sixteen multipliers of the Twin-Weight Array over time. Every square is filled."></canvas>
-    <div class="wrap"><ul class="legend">
-      <li>One column = one clock cycle, one row = one of 16 multipliers</li>
-      <li><i style="background:#c8cdd5"></i><i style="background:#8fc2fa"></i>first weight computes</li>
-      <li><i style="background:#8d96a3"></i><i style="background:#1f66c1"></i>second weight computes</li>
-      <li><i style="border:1px solid #c3c9d1"></i>idle</li>
-      <li>From gray to blue: all weights are replaced (every ten input values here, to fit the picture)</li>
-    </ul></div>
-  </div>
-</div>
+</div></div>
 
 <section id="basics"><div class="wrap">
   <h2>How a systolic array multiplies two matrices</h2>
@@ -263,18 +246,12 @@ python3 board/run_from_pc.py 192.168.2.99 all</span></pre></div>
     <li><a data-repo="results/" href="../results/">Results</a><br>Raw output of the board, tables, and the script that makes them</li>
   </ul>
 </div></section>
-
-<section id="film"><div class="wrap">
-  <h2>The idea as a short film</h2>
-  <figure><video controls preload="none" poster="media/poster.png" width="1280" height="720"><source src="media/twin-weight-array.mp4" type="video/mp4"></video></figure>
-  <figcaption>Without sound. <a href="media/twin-weight-array.mp4" download>Download the film (MP4)</a>, for example for a talk.</figcaption>
-</div></section>
 </main>
 
 <footer><div class="wrap two">
   <div>
     <h2>About this page</h2>
-    <p style="margin-top:0.8rem">The Verilog sources of the arrays are not part of the repository. The circuits are included as bitstreams.</p>
+    <p style="margin-top:0.8rem">This page accompanies the letter &ldquo;Both Weights Work: In-Place Weight Replacement for Double-Clocked Systolic Arrays&rdquo;. The Verilog sources of the arrays are not part of the repository. The circuits are included as bitstreams.</p>
     <p>The diagrams on this page follow the same rules as the model, which agrees with the simulation of the implemented circuit in every register and every cycle of the record.</p>
   </div>
   <div>
@@ -290,6 +267,6 @@ python3 board/run_from_pc.py 192.168.2.99 all</span></pre></div>
     </ol>
   </div>
 </div></footer>
-<noscript><style>.strips, .player, .now, .stage, .try, .race, .charts, #diff, #diff-switch, #motion { display: none !important; }</style><p style="padding:1rem;background:#fff2cc">The moving diagrams require JavaScript. The film above works without it.</p></noscript>
+<noscript><style>.first, .player, .now, .stage, .try, .race, .charts, #diff, #diff-switch, #motion { display: none !important; }</style><p style="padding:1rem;background:#fff2cc">The moving diagrams require JavaScript.</p></noscript>
 </body>
 </html>
