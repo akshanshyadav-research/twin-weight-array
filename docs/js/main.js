@@ -40,9 +40,8 @@
   run.addEventListener("click", function () { pipeline.start(true); });
   ["#run-array", "#run-numbers", "#run-damage"].forEach(function (s) { $(s).addEventListener("change", function () { pipeline.start(!UI.stopped); }); });
 
-  /* links to the files of the repository: on GitHub Pages they lead to GitHub, in a local copy to the folder */
-  var m = /^([^.]+)\.github\.io$/.exec(location.hostname), project = location.pathname.split("/")[1], home = m && project ? "https://github.com/" + m[1] + "/" + project + "/" : "";
-  [].forEach.call(document.querySelectorAll("a[data-repo]"), function (a) { var p = a.getAttribute("data-repo"), folder = /\/$/.test(p) || !p; a.href = home ? home + (p ? (folder ? "tree" : /\.bit$/.test(p) ? "raw" : "blob") + "/HEAD/" + p : "") : "../" + p; });
+  /* links to the files of the repository lead to GitHub; in a local copy they lead to the folder */
+  if (location.protocol === "file:") [].forEach.call(document.querySelectorAll("a[data-repo]"), function (a) { a.href = "../" + a.getAttribute("data-repo"); });
 
   /* copy buttons, and the current section in the top bar */
   [].forEach.call(document.querySelectorAll(".code"), function (c) { if (!navigator.clipboard) return; var b = UI.html("button", "", c, "Copy"); b.type = "button"; b.addEventListener("click", function () { navigator.clipboard.writeText(c.querySelector("[data-copy]") ? c.querySelector("[data-copy]").textContent : c.querySelector("pre").textContent).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1600); }); }); });

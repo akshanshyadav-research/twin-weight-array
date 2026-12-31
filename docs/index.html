@@ -6,14 +6,14 @@
 <title>Both Weights Work: the Twin-Weight Array</title>
 <meta name="description" content="A systolic array in which both weights of every cell compute and are replaced without stopping the array. Explained with moving diagrams, measured on an AMD ZCU104 board.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='6.6' height='12' rx='1' fill='%238fc2fa'/%3E%3Crect x='8.4' y='2' width='6.6' height='12' rx='1' fill='%231f66c1'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css">
-<script defer src="js/model.js"></script>
-<script defer src="js/results-data.js"></script>
-<script defer src="js/ui.js"></script>
-<script defer src="js/scenes.js"></script>
-<script defer src="js/results.js"></script>
-<script defer src="js/pipeline.js"></script>
-<script defer src="js/main.js"></script>
+<link rel="stylesheet" href="css/style.css?v=fa849597">
+<script defer src="js/model.js?v=a64c4593"></script>
+<script defer src="js/results-data.js?v=f6cec368"></script>
+<script defer src="js/ui.js?v=820f41c5"></script>
+<script defer src="js/scenes.js?v=6c97e41f"></script>
+<script defer src="js/results.js?v=67f941c0"></script>
+<script defer src="js/pipeline.js?v=2ac22df7"></script>
+<script defer src="js/main.js?v=df698f99"></script>
 </head>
 <body id="top">
 
@@ -31,7 +31,7 @@
   <div class="cols">
     <div>
       <p class="lead">A systolic array is a grid of small cells that multiplies large matrices for neural networks. In many of these arrays, every cell stores two weights, but one of them only waits. In the <b>Twin-Weight Array (TWA)</b>, both weights compute. This doubles the throughput with the same number of input values.</p>
-      <div class="actions"><a class="go first" href="#basics">See how it works</a><a class="go" data-repo="" href="../">Files and scripts</a></div>
+      <div class="actions"><a class="go first" href="#basics">See how it works</a><a class="go" data-repo="" href="https://github.com/akshanshyadav-research/twin-weight-array/">Files and scripts</a></div>
     </div>
     <div class="first" id="first">
       <div><p class="boxtitle">Conventional cell</p><div id="first-one"></div></div>
@@ -155,10 +155,10 @@
     <li data-part="act"><span class="n">1</span><span><b>Activation Buffer.</b> Delivers 64 activations per logic cycle, one per row. Every activation passes through all 16 columns.</span></li>
     <li data-part="load"><span class="n">2</span><span><b>Weight Loader.</b> Writes the next tile into the Edge Memories: 2,048 weights in 128 logic cycles.</span></li>
     <li data-part="edge"><span class="n">3</span><span><b>Edge Memory.</b> A small memory of lookup tables beside every chain. One half delivers the weights (dark green) while the other half is filled for the next tile.</span></li>
-    <li><span class="n">4</span><span><b>Weight Buses.</b> Two per chain, one for the even and one for the odd cells (see the chain above).</span></li>
-    <li><span class="n">5</span><span><b>Registers A1 and A2.</b> Hold the two weights that compute. They are part of every DSP.</span></li>
-    <li><span class="n">6</span><span><b>Multiplexer.</b> Selects A1 or A2 in every DSP cycle. It is part of the DSP as well.</span></li>
-    <li><span class="n">7</span><span><b>Adder.</b> Adds the product to the partial sum from the cell below.</span></li>
+    <li data-part="bus"><span class="n">4</span><span><b>Weight Buses.</b> Two per chain, one for the even and one for the odd cells (enlarged on the right of the picture).</span></li>
+    <li data-part="reg"><span class="n">5</span><span><b>Registers A1 and A2.</b> Hold the two weights that compute. They are part of every DSP.</span></li>
+    <li data-part="mux"><span class="n">6</span><span><b>Multiplexer.</b> Selects A1 or A2 in every DSP cycle. It is part of the DSP as well.</span></li>
+    <li data-part="add"><span class="n">7</span><span><b>Adder.</b> Adds the product to the partial sum from the cell below.</span></li>
     <li data-part="acc"><span class="n">8</span><span><b>Accumulator.</b> Adds the sums of the four chains and of successive tiles and writes the results to the Output Buffer.</span></li>
   </ol>
 </div></section>
@@ -198,7 +198,7 @@
 
   <h3>All numbers</h3>
   <div class="tablewrap"><table class="data" id="table2"><caption>Four INT16 arrays with 1,024 DSPs</caption></table></div>
-  <figcaption>Lookup tables (LUTs) and flip-flops (FFs) are the logic elements of an FPGA, BRAMs and URAMs are its memory blocks, and DSPs its arithmetic blocks. A MAC operation is one multiplication and one addition. LUTs, FFs, and BRAMs are given without the test logic and come from the implementation reports. Power is measured at the 12 V input of the whole board, averaged over three measurements. All tables, including power at four clock frequencies, are in <a data-repo="results/TABLES.md" href="../results/TABLES.md">results/TABLES.md</a>, and the raw output of the board is in <a data-repo="results/raw/" href="../results/raw/">results/raw</a>.</figcaption>
+  <figcaption>Lookup tables (LUTs) and flip-flops (FFs) are the logic elements of an FPGA, BRAMs and URAMs are its memory blocks, and DSPs its arithmetic blocks. A MAC operation is one multiplication and one addition. LUTs, FFs, and BRAMs are given without the test logic and come from the implementation reports. Power is measured at the 12 V input of the whole board, averaged over three measurements. All tables, including power at four clock frequencies, are in <a data-repo="results/TABLES.md" href="https://github.com/akshanshyadav-research/twin-weight-array/blob/HEAD/results/TABLES.md">results/TABLES.md</a>, and the raw output of the board is in <a data-repo="results/raw/" href="https://github.com/akshanshyadav-research/twin-weight-array/tree/HEAD/results/raw/">results/raw</a>.</figcaption>
 
   <h3>What it costs, and what was not tested</h3>
   <ul class="costs">
@@ -238,12 +238,12 @@
   <div class="code"><pre><span data-copy>python3 board/run_from_pc.py 192.168.2.99 check
 python3 board/run_from_pc.py 192.168.2.99 all</span></pre></div>
   <ul class="files">
-    <li><a data-repo="board/README.md" href="../board/README.md">Test method</a><br>Setup of the board, what each test does, expected output, and the registers of the circuits</li>
-    <li><a data-repo="board/bitstreams/" href="../board/bitstreams/">Circuits</a><br>Bitstreams of Base-300, Base-600, Base-2W, and TWA with checksums</li>
-    <li><a data-repo="board/" href="../board/">Upload and test scripts</a><br>From your computer or directly on the board, with an emulated board for a trial run</li>
-    <li><a data-repo="model/twa_model.py" href="../model/twa_model.py">Model in Python</a><br>Every register of the four arrays, with the rules of the replacement as checks</li>
-    <li><a data-repo="model/hardware_record.csv" href="../model/hardware_record.csv">Record of the circuit</a><br>All 16 DSPs of a chain during a replacement, from the simulation of the implemented circuit</li>
-    <li><a data-repo="results/" href="../results/">Results</a><br>Raw output of the board, tables, and the script that makes them</li>
+    <li><a data-repo="board/README.md" href="https://github.com/akshanshyadav-research/twin-weight-array/blob/HEAD/board/README.md">Test method</a><br>Setup of the board, what each test does, expected output, and the registers of the circuits</li>
+    <li><a data-repo="board/bitstreams/" href="https://github.com/akshanshyadav-research/twin-weight-array/tree/HEAD/board/bitstreams/">Circuits</a><br>Bitstreams of Base-300, Base-600, Base-2W, and TWA with checksums</li>
+    <li><a data-repo="board/" href="https://github.com/akshanshyadav-research/twin-weight-array/tree/HEAD/board/">Upload and test scripts</a><br>From your computer or directly on the board, with an emulated board for a trial run</li>
+    <li><a data-repo="model/twa_model.py" href="https://github.com/akshanshyadav-research/twin-weight-array/blob/HEAD/model/twa_model.py">Model in Python</a><br>Every register of the four arrays, with the rules of the replacement as checks</li>
+    <li><a data-repo="model/hardware_record.csv" href="https://github.com/akshanshyadav-research/twin-weight-array/blob/HEAD/model/hardware_record.csv">Record of the circuit</a><br>All 16 DSPs of a chain during a replacement, from the simulation of the implemented circuit</li>
+    <li><a data-repo="results/" href="https://github.com/akshanshyadav-research/twin-weight-array/tree/HEAD/results/">Results</a><br>Raw output of the board, tables, and the script that makes them</li>
   </ul>
 </div></section>
 </main>

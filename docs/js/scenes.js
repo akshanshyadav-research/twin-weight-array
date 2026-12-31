@@ -234,24 +234,46 @@ var Scenes = (function () {
 
   /* the complete array: 16 columns with 4 chains of 16 cells */
   function array(box) {
-    var from = -6, to = 58, W = 1100, H = 560, s = UI.svg(box, W, H, "The complete array with 1,024 cells. The change of the tile climbs through every chain and moves from column to column."), cx = function (c) { return 128 + c * 58; }, ch = 98, cy = function (k) { return 92 + (3 - k) * (ch + 10); }, cell = ch / 16, parts = {}, squares = [], edges = [], accs = [];
+    var from = -6, to = 58, W = 1100, H = 560, s = UI.svg(box, W, H, "The complete array with 1,024 cells. The change of the tile climbs through every chain and moves from column to column."), cx = function (c) { return 100 + c * 46; }, ch = 98, cy = function (k) { return 92 + (3 - k) * (ch + 10); }, cell = ch / 16, parts = {}, squares = [], edges = [], accs = [];
     function part(id, n, x, y) { var g = parts[id] || (parts[id] = el("g", { "class": "part-" + id }, s)); if (n) { el("circle", { cx: x, cy: y, r: 12, "class": "badge" }, g); text(g, x, y + 5, n, "inv b", "middle"); } return g; }
-    var g = part("act"); el("rect", { x: 20, y: cy(3), width: 52, height: 4 * ch + 30, rx: 4, "class": "store" }, g); text(g, 0, 0, "Activation Buffer", "b", "middle").setAttribute("transform", "translate(51 " + (cy(3) + 2 * ch + 15) + ") rotate(-90)");
-    g = part("load"); el("rect", { x: 110, y: 524, width: 938, height: 28, rx: 4, "class": "cell" }, g); text(g, 579, 543, "Weight Loader: one weight per column and logic cycle", "b", "middle"); g = part("acc"); g = part("out"); el("rect", { x: 110, y: 6, width: 938, height: 24, rx: 4, "class": "store" }, g); text(g, 579, 23, "Output Buffer", "b", "middle");
+    var g = part("act"); el("rect", { x: 8, y: cy(3), width: 46, height: 4 * ch + 30, rx: 4, "class": "store" }, g); text(g, 0, 0, "Activation Buffer", "b", "middle").setAttribute("transform", "translate(36 " + (cy(3) + 2 * ch + 15) + ") rotate(-90)");
+    g = part("load"); el("rect", { x: 92, y: 524, width: 742, height: 28, rx: 4, "class": "cell" }, g); text(g, 463, 543, "Weight Loader: one weight per column and logic cycle", "b", "middle"); g = part("acc"); g = part("out"); el("rect", { x: 92, y: 6, width: 742, height: 24, rx: 4, "class": "store" }, g); text(g, 463, 23, "Output Buffer", "b", "middle");
     for (var c = 0; c < 16; c++) {
-      g = parts.acc; accs.push(el("rect", { x: cx(c), y: 46, width: 46, height: 26, rx: 3, "class": "cell" }, g)); text(g, cx(c) + 23, 64, "\u03a3", "op sm", "middle"); el("path", { "class": "wire sum", d: "M" + (cx(c) + 14) + " " + (cy(3) - 2) + "V74M" + (cx(c) + 23) + " 46V32" }, g);
+      g = parts.acc; accs.push(el("rect", { x: cx(c), y: 46, width: 36, height: 26, rx: 3, "class": "cell" }, g)); text(g, cx(c) + 18, 64, "\u03a3", "op sm", "middle"); el("path", { "class": "wire sum", d: "M" + (cx(c) + 11) + " " + (cy(3) - 2) + "V74M" + (cx(c) + 18) + " 46V32" }, g);
       for (var k = 0; k < 4; k++) {
-        if (c === 0) { el("path", { "class": "wire act", d: "M74 " + (cy(k) + ch / 2) + "H122" }, parts.act); el("path", { "class": "tip act", d: "M126 " + (cy(k) + ch / 2) + "l-8 -4.5v9z" }, parts.act); }
-        var e = part("edge"); edges.push({ c: c, r: [el("rect", { x: cx(c) + 33, y: cy(k), width: 13, height: ch / 2 - 1, rx: 1.5, "class": "mem" }, e), el("rect", { x: cx(c) + 33, y: cy(k) + ch / 2 + 1, width: 13, height: ch / 2 - 1, rx: 1.5, "class": "mem" }, e)] });
-        for (var i = 0; i < 16; i++) squares.push({ i: i, c: c, e: el("rect", { x: cx(c), y: (cy(k) + (15 - i) * cell + 0.4).toFixed(2), width: 28, height: (cell - 0.8).toFixed(2) }, s) });
+        if (c === 0) { el("path", { "class": "wire act", d: "M56 " + (cy(k) + ch / 2) + "H94" }, parts.act); el("path", { "class": "tip act", d: "M98 " + (cy(k) + ch / 2) + "l-8 -4.5v9z" }, parts.act); }
+        var e = part("edge"); edges.push({ c: c, r: [el("rect", { x: cx(c) + 26, y: cy(k), width: 10, height: ch / 2 - 1, rx: 1.5, "class": "mem" }, e), el("rect", { x: cx(c) + 26, y: cy(k) + ch / 2 + 1, width: 10, height: ch / 2 - 1, rx: 1.5, "class": "mem" }, e)] });
+        for (var i = 0; i < 16; i++) squares.push({ i: i, c: c, e: el("rect", { x: cx(c), y: (cy(k) + (15 - i) * cell + 0.4).toFixed(2), width: 22, height: (cell - 0.8).toFixed(2) }, s) });
       }
-      el("path", { "class": "wire faint", d: "M" + (cx(c) + 39.5) + " 522V" + (cy(0) + ch + 2) }, parts.load);
+      el("path", { "class": "wire faint", d: "M" + (cx(c) + 31) + " 522V" + (cy(0) + ch + 2) }, parts.load);
     }
-    part("act", 1, 46, cy(3) - 2); part("load", 2, 110, 524); part("edge", 3, cx(0) + 40, cy(3) - 6); part("acc", 8, cx(0) + 2, 46);
-    el("rect", { x: cx(15) - 5, y: cy(3) - 5, width: 56, height: ch + 10, rx: 4, "class": "column" }, s); text(s, 0, 0, "one chain: 16 cells", "sm", "middle").setAttribute("transform", "translate(1070 " + (cy(3) + ch / 2) + ") rotate(-90)");
+    part("act", 1, 31, cy(3) - 2); part("load", 2, 92, 524); part("edge", 3, cx(0) + 31, cy(3) - 6); part("acc", 8, cx(0) + 2, 46);
+    el("rect", { x: cx(15) - 5, y: cy(3) - 5, width: 46, height: ch + 10, rx: 4, "class": "column" }, s);
+
+    /* two cells of the marked chain, enlarged: here the parts 4 to 7 are visible */
+    var fx = cx(15) + 41, zoom = [], bus = [], back = el("g", {}); s.insertBefore(back, s.firstChild);
+    el("path", { "class": "wire faint", d: "M" + fx + " " + (cy(3) - 5) + "L852 6M" + fx + " " + (cy(3) + ch + 5) + "L852 552" }, back); el("rect", { x: 852, y: 6, width: 244, height: 546, rx: 6, "class": "panel" }, back); [62, 276].forEach(function (y) { el("rect", { x: 876, y: y, width: 144, height: 200, rx: 5, "class": "cell" }, back); });
+    text(s, 864, 27, "One chain, enlarged", "b"); text(s, 864, 44, "two of its 16 cells", "sm soft");
+    el("rect", { x: 1066, y: 62, width: 22, height: 450, rx: 3, "class": "mem on" }, part("edge")); text(parts.edge, 0, 0, "Edge Memory", "b", "middle").setAttribute("transform", "translate(1082 287) rotate(-90)");
+    g = part("bus"); [1036, 1052].forEach(function (x, b) { bus.push(el("path", { "class": "wire", d: "M1066 " + (488 + 14 * b) + "H" + x + "V62" }, g)); }); text(g, 1088, 536, "even and odd Weight Bus", "sm", "end");
+    [0, 1].forEach(function (i) {
+      var y = i ? 62 : 276, z = { i: i }; text(s, 1012, y + 191, "Cell " + i, "sm soft", "end");
+      g = part("bus"); z.tap = el("path", { "class": "wire", d: "M" + (i ? 1052 : 1036) + " " + (y + 39) + "H1012" }, g); el("circle", { cx: i ? 1052 : 1036, cy: y + 39, r: 3.2, "class": "tip" }, g);
+      g = part("reg"); text(g, 992, y + 18, "A1", "sm soft", "middle"); text(g, 948, y + 18, "A2", "sm soft", "middle"); el("path", { "class": "wire", d: "M972 " + (y + 39) + "H964" }, g); z.A1 = UI.register(g, 973, y + 24, 38, 30); z.A2 = UI.register(g, 925, y + 24, 38, 30);
+      g = part("mux"); z.p1 = el("path", { "class": "wire", d: "M992 " + (y + 54) + "V" + (y + 72) }, g); z.p2 = el("path", { "class": "wire", d: "M944 " + (y + 54) + "V" + (y + 72) }, g); el("path", { "class": "part", d: "M930 " + (y + 72) + "H1006L988 " + (y + 92) + "H948Z" }, g); z.sel = text(g, 968, y + 87, "", "xs", "middle"); z.pm = el("path", { "class": "wire", d: "M968 " + (y + 92) + "V" + (y + 107) }, g);
+      el("path", { "class": "wire act", d: "M858 " + (y + 166) + "H1012M968 " + (y + 166) + "V" + (y + 139) }, s); el("path", { "class": "tip act", d: "M1016 " + (y + 166) + "l-8 -4.5v9zM968 " + (y + 135) + "l-4.5 8h9z" }, s);
+      el("circle", { cx: 968, cy: y + 121, r: 14, "class": "ring" }, s); text(s, 968, y + 127, "\u00d7", "op", "middle");
+      g = part("add"); el("path", { "class": "wire", d: "M954 " + (y + 121) + "H916" }, g); el("path", { "class": "tip", d: "M912 " + (y + 121) + "l8 -4.5v9z" }, g); el("path", { "class": "wire sum", d: "M898 " + (y + 214) + "V" + (y + 137) + "M898 " + (y + 107) + "V" + (y - 6) }, g); el("path", { "class": "tip sum", d: "M898 " + (y + 135) + "l-4.5 9h9zM898 " + (y - 10) + "l-4.5 9h9z" }, g);
+      el("circle", { cx: 898, cy: y + 121, r: 14, "class": "ring" }, g); text(g, 898, y + 128, "+", "op", "middle"); zoom.push(z);
+    });
+    part("bus", 4, 1044, 56); part("reg", 5, 924, 84); part("mux", 6, 1009, 144); part("add", 7, 878, 166);
     function draw(t) {
       var c = Math.floor(t + 1e-6), n = 0; squares.forEach(function (q) { var u = Model.cell(c - q.i - 2 * q.c); n += u.tile; set(q.e, "class", "w" + u.tile + u.set); });
-      edges.forEach(function (e) { var s = c - 2 * e.c; set(e.r[1], "class", "mem" + (s >= -1 && s <= 16 ? " on" : s > 16 ? " spent" : "")); }); draw.fresh = n;
+      edges.forEach(function (e) { var s = c - 2 * e.c; set(e.r[1], "class", "mem" + (s >= -1 && s <= 16 ? " on" : s > 16 ? " spent" : "")); });
+      var d = c - 30;                                                                   // column 15 follows column 0 after 30 DSP cycles; a weight is on the bus one cycle before it is in A1
+      bus.forEach(function (e, b) { set(e, "class", "wire" + (d >= b - 1 && d < b + 15 ? " on1" + ((d - b + 1) % 2) : "")); });
+      zoom.forEach(function (z) { var v = d - z.i, u = Model.cell(v), one = u.from === "A1", tone = "wire on" + u.tile + u.set; z.A1.set(u.A1, one ? "used" : ""); z.A2.set(u.A2, one ? "" : "used"); write(z.sel, "uses " + u.from);
+        set(z.p1, "class", one ? tone : "wire faint"); set(z.p2, "class", one ? "wire faint" : tone); set(z.pm, "class", tone); set(z.tap, "class", "wire" + (v === -1 ? " on10" : v === 0 ? " on11" : "")); });
     }
     function say(c) {
       draw.fresh = 0; squares.forEach(function (q) { draw.fresh += Model.cell(c - q.i - 2 * q.c).tile; }); var a = "<b>" + (1024 - draw.fresh).toLocaleString("en-US") + "</b> cells compute the old tile, <b>" + draw.fresh.toLocaleString("en-US") + "</b> the new one, <b>0</b> are idle.";
