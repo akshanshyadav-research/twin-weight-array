@@ -6,7 +6,7 @@
 <title>Both Weights Work: the Twin-Weight Array</title>
 <meta name="description" content="A systolic array in which both weights of every cell compute and are replaced without stopping the array. Explained with moving diagrams, measured on an AMD ZCU104 board.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='2' width='6.6' height='12' rx='1' fill='%238fc2fa'/%3E%3Crect x='8.4' y='2' width='6.6' height='12' rx='1' fill='%231f66c1'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=fa849597">
+<link rel="stylesheet" href="css/style.css?v=753a1ef0">
 <script defer src="js/model.js?v=a64c4593"></script>
 <script defer src="js/results-data.js?v=f6cec368"></script>
 <script defer src="js/ui.js?v=820f41c5"></script>
@@ -199,14 +199,6 @@
   <h3>All numbers</h3>
   <div class="tablewrap"><table class="data" id="table2"><caption>Four INT16 arrays with 1,024 DSPs</caption></table></div>
   <figcaption>Lookup tables (LUTs) and flip-flops (FFs) are the logic elements of an FPGA, BRAMs and URAMs are its memory blocks, and DSPs its arithmetic blocks. A MAC operation is one multiplication and one addition. LUTs, FFs, and BRAMs are given without the test logic and come from the implementation reports. Power is measured at the 12 V input of the whole board, averaged over three measurements. All tables, including power at four clock frequencies, are in <a data-repo="results/TABLES.md" href="https://github.com/akshanshyadav-research/twin-weight-array/blob/HEAD/results/TABLES.md">results/TABLES.md</a>, and the raw output of the board is in <a data-repo="results/raw/" href="https://github.com/akshanshyadav-research/twin-weight-array/tree/HEAD/results/raw/">results/raw</a>.</figcaption>
-
-  <h3>What it costs, and what was not tested</h3>
-  <ul class="costs">
-    <li><b>More lookup tables than Base-600</b>TWA requires 61% more lookup tables, mainly for the Edge Memory and the multiplexers of the Weight Buses. This corresponds to 1.8% of the FPGA.</li>
-    <li><b>No power advantage over Base-2W</b>TWA consumes 0.21 W more. The in-place replacement saves logic. The second working weight saves power and activations.</li>
-    <li><b>Short tiles wait for the Weight Loader</b>The array computes without a gap if the activation matrix has at least 128 rows. With 96 rows it computes in 75% of the cycles, with 64 rows in 50%.</li>
-    <li><b>A test of the array, not of a complete network</b>The matrices come from the memory on the chip. A complete neural network and the transfer from external memory were not measured.</li>
-  </ul>
 </div></section>
 
 <section id="check"><div class="wrap">
