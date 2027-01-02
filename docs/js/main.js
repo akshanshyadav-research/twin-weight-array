@@ -35,7 +35,7 @@
       var r = job.rec, board = job.supply ? 0 : RESULTS.arrays[job.name].cycles; run.textContent = "Multiply again";
       facts([["Results compared with an ordinary multiplication", num(256 * 512), job.bad ? num(job.bad) + " wrong: the damaged weight was noticed" : "0 wrong", job.bad ? "wrong" : ""],
         ["Duration in logic cycles", num(r.cycles), board ? (board === r.cycles ? "the board counted the same number" : "the board counted " + num(board)) : "about twice as many as with 128 activations"],
-        ["Idle cells", Math.round(100 * r.idle / (r.idle + r.products)) + "%", "of all cells and DSP cycles"], ["Activations read", num(r.activations), "simulated in " + num(job.work / 1000, 1) + " s"]]);
+        ["Idle PEs", Math.round(100 * r.idle / (r.idle + r.products)) + "%", "of all PEs and DSP cycles"], ["Activations read", num(r.activations), "simulated in " + num(job.work / 1000, 1) + " s"]]);
     } });
   run.addEventListener("click", function () { pipeline.start(true); });
   ["#run-array", "#run-numbers", "#run-damage"].forEach(function (s) { $(s).addEventListener("change", function () { pipeline.start(!UI.stopped); }); });

@@ -1,19 +1,20 @@
-"""python3 board/run_from_pc.py <address of the board> [check|speed|power|all]
+"""python3 board/run_from_pc.py <address of the board> [check|speed|workloads|power|all]
 
 Copies the scripts and the circuits to a ZCU104 with PYNQ, runs the tests one after the other, stores the raw output in results/my_board and
 prints your numbers next to those of the letter.  It talks to the Jupyter server that runs on every PYNQ board (port 9090) and needs only
 Python 3.8 and NumPy on the PC.
 
-  check   compares every result with NumPy, all four arrays (2 minutes)        python3 board/run_from_pc.py 192.168.2.99 check
-  speed   throughput and latency (3 minutes)
-  power   power of the whole board, three rounds (18 minutes)
-  all     everything (23 minutes, the default)
+  check       compares every result with NumPy, all four arrays (2 minutes)        python3 board/run_from_pc.py 192.168.2.99 check
+  speed       throughput and latency (3 minutes)
+  workloads   the matrix products of six language and vision workloads on Base-600 and TWA (2 minutes)
+  power       power of the whole board, three rounds (18 minutes)
+  all         everything (25 minutes, the default)
 """
 import argparse, base64, hashlib, http.cookiejar, json, os, socket, struct, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent;  FOLDER = "twin_weight_array"                  # our folder on the board
-ARRAYS = ("base300", "base600", "base2w", "twa");  FILES = ["job.py", "bench.py", "measure.py"]
+ARRAYS = ("base300", "base600", "base2w", "twa");  FILES = ["job.py", "bench.py", "measure.py", "workloads.py"]
 GO_THERE = f"""import glob, os
 for d in [os.getcwd(), '/root/jupyter_notebooks', *glob.glob('/home/*/jupyter_notebooks')]:
     if os.path.isdir(d + '/{FOLDER}'): os.chdir(d + '/{FOLDER}'); break
@@ -119,6 +120,9 @@ def summary(r):
     if "checks" in r:
         return (f"{sum(c['values'] for c in r['checks']):,} results compared, {sum(c['wrong'] for c in r['checks'])} wrong, flipped weight bit "
                 + ("noticed" if r["wrong_bit_noticed"] else "NOT NOTICED"))
+    if "runs" in r:
+        good = all(x["sig_ok"] and x["all_checked"] and not x["err"] for x in r["runs"])
+        return f"{len(r['runs'])} matrix sizes, {sum(x['n'] for x in r['runs']):,} products, all results correct: {'yes' if good else 'NO'}"
     if "speed" in r:
         x = next(x for x in r["speed"] if x["mhz"] == 600 and not x.get("half"))
         return f"{x['gmac']:.1f} GMAC/s, one product in {x['one_us']:.2f} us, all results correct: {'yes' if x['sig_ok'] and not x['err'] else 'NO'}"
@@ -129,7 +133,7 @@ def summary(r):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("board", help="address of the board, for example 192.168.2.99 or localhost:9090")
-    p.add_argument("test", nargs="?", default="all", choices=("check", "speed", "power", "all"))
+    p.add_argument("test", nargs="?", default="all", choices=("check", "speed", "workloads", "power", "all"))
     p.add_argument("--arrays", default=",".join(ARRAYS), help="some of base300,base600,base2w,twa")
     p.add_argument("--rounds", type=int, default=3, choices=(1, 2, 3), help="rounds of the power test")
     p.add_argument("--seed", type=int, default=0, help="other random matrices")
@@ -138,15 +142,16 @@ if __name__ == "__main__":
     p.add_argument("--ignore-notebooks", action="store_true", help="run although notebooks are open on the board")
     a = p.parse_args();  arrays = a.arrays.split(",")
     if not set(arrays) <= set(ARRAYS): p.error(f"unknown array in {a.arrays}")
+    if a.test == "workloads": arrays = [x for x in arrays if x in ("base600", "twa")] or p.error("the workloads run on base600 and twa, the two arrays of Fig. 5")
     b = Board(a.board, a.password);  out = Path(a.out);  out.mkdir(parents=True, exist_ok=True);  n = len(b.api("GET", "/api/kernels"))
     if n and not a.ignore_notebooks:
         sys.exit(f"{n} notebook(s) are running on the board.  Loading a circuit would disturb them.  Close them first, or use --ignore-notebooks.")
     print(f"Board {b.address}")
     try: b.upload(FILES + [f"bitstreams/{x}.{e}" for x in arrays for e in ("bit", "hwh")])
     except (RuntimeError, OSError) as e: sys.exit(f"Copying to the board failed: {e}")
-    tests = ("check", "speed", "power") if a.test == "all" else (a.test,);  bad = 0
-    for x, t, r in [(x, t, r) for t in tests for r in range(1, (a.rounds if t == "power" else 1) + 1) for x in arrays]:
-        start = time.time();  name = f"{x}_{t}" + (f"_{r}" if t == "power" else "");  print(f"  {name:16}", end="", flush=True)
+    tests = ("check", "speed", "workloads", "power") if a.test == "all" else (a.test,);  bad = 0
+    for x, t, r in [(x, t, r) for t in tests for r in range(1, (a.rounds if t == "power" else 1) + 1) for x in arrays if t != "workloads" or x in ("base600", "twa")]:
+        start = time.time();  name = f"{x}_{t}" + (f"_{r}" if t == "power" else "");  print(f"  {name:18}", end="", flush=True)
         try: line = next(l for l in b.measure(x, t, r, ["--seed", str(a.seed)] if a.seed else []).splitlines() if l.startswith("JSON "))
         except (RuntimeError, OSError, StopIteration) as e: bad += 1;  print("FAILED  ", e, flush=True);  continue
         (out / f"{name}.txt").write_text(line + "\n");  print(f"{time.time() - start:5.0f} s   {summary(json.loads(line[5:]))}", flush=True)

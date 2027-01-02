@@ -1,5 +1,5 @@
 #!/bin/bash
-# sudo ./run_on_board.sh [check|speed|power|all] [array ...]
+# sudo ./run_on_board.sh [check|speed|workloads|power|all] [array ...]
 # Runs the tests directly on the board: in a terminal of its Jupyter page (New > Terminal) or through SSH.
 # The raw output goes to results/my_board, and your numbers are printed next to those of the letter.
 cd "$(dirname "$0")" || exit 1
@@ -21,6 +21,9 @@ one() {   # array, test, round, name of the output file
 for t in check speed; do
     if [ "$test" = $t ] || [ "$test" = all ]; then for a in $arrays; do one "$a" $t 1 "${a}_$t"; done; fi
 done
+if [ "$test" = workloads ] || [ "$test" = all ]; then
+    for a in $arrays; do case $a in base600|twa) one "$a" workloads 1 "${a}_workloads";; esac; done      # the two arrays of Fig. 5
+fi
 if [ "$test" = power ] || [ "$test" = all ]; then
     for r in 1 2 3; do for a in $arrays; do one "$a" power $r "${a}_power_$r"; done; done
 fi

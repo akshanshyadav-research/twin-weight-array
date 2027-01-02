@@ -1,6 +1,6 @@
 # Raw output of the board
 
-One file per array and test, exactly as the board printed it: `<array>_check.txt`, `<array>_speed.txt`, and `<array>_power_1.txt` to `_3.txt`. Each file contains one line with JSON data. The measurement took place on December 31, 2026. The clock of the board had not been set, so the field `start` shows January 2025.
+One file per array and test, exactly as the board printed it: `<array>_check.txt`, `<array>_speed.txt`, `<array>_power_1.txt` to `_3.txt`, and `<array>_workloads.txt`. Each file contains one line with JSON data. The measurement took place on December 31, 2026, that of the workloads on January 1, 2027. The clock of the board had not been set, so the field `start` shows January 2025.
 
 | Field | Meaning |
 |---|---|
@@ -16,4 +16,5 @@ One file per array and test, exactly as the board printed it: `<array>_check.txt
 | `T`, `min_cycles` | rows of X, logic cycles of one product without any waiting |
 | `run_w`, `run_sd`, `n` | mean power of the board in watts, standard deviation, number of samples |
 | `base` | the same for the base power |
+| `runs` | the matrix products of the workloads, one entry per matrix size and workload: `load` = number of the workload (0 Llama-2-7B with 512 tokens, 1 ViT-B/16, 2 GPT-2, 3 ResNet-50, 4 MobileNetV2, 5 Llama-2-7B with one new token), `t` = rows of X, `b` = tiles of 64 inputs, `g` = groups of outputs (16 for Base-600, 32 for TWA), `n` = repetitions, `gap` = pause between two tiles in logic cycles |
 | `temp`, `rail_run` | temperatures of the two supply controllers in °C, power of the single supply rails in watts |

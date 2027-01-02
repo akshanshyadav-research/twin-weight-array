@@ -1,6 +1,6 @@
 # Results on the ZCU104
 
-## Comparison of the arrays at a DSP clock of 600 MHz (Table II of the letter)
+## Comparison of the arrays at a DSP clock of 600 MHz (Table I of the letter)
 
 Every array has 1,024 DSPs and multiplies INT16 matrices. Base-300 runs at 300 MHz.
 
@@ -20,7 +20,7 @@ LUTs, FFs and BRAMs are those of the array without the test logic. They come fro
 
 ## Effect of the two contributions (Fig. 4 of the letter)
 
-|  | Weights that compute | Weights that wait in the cell | GMAC/s from 64 activations | FFs for the next weights | LUTs for the next weights |
+|  | Weights that compute | Weights that wait in the PE | GMAC/s from 64 activations | FFs for the next weights | LUTs for the next weights |
 |---|---|---|---|---|---|
 | Base-300 | 1 | 1 | 307.2 | 852 | 2 |
 | Base-600 | 1 | 1 | 307.2 | 868 | 2 |
@@ -61,6 +61,25 @@ delivers one weight per column and logic cycle. This table is not a comparison o
 | Base-600 | 30 | 46 | 61 | 76 | 91 | 100 | 100 |
 | Base-2W | 38 | 57 | 76 | 95 | 100 | 100 | 100 |
 | TWA | 50 | 75 | 100 | 100 | 100 | 100 | 100 |
+
+## Six AI workloads (Fig. 5 of the letter)
+
+The matrix products of the layers, computed with random INT16 data. The DSPs run at 600 MHz, and the arrays receive 64 activations per logic cycle. The signature of every product was checked.
+
+| Workload | Multiplications (billions) | Base-600 (GMAC/s) | TWA (GMAC/s) | Speedup | Activation reads of TWA (% of Base-600) | The same including rows of zeros |
+|---|---|---|---|---|---|---|
+| Llama-2-7B, 512 tokens | 3,384.43 | 307.2 | 614.4 | 2.00 | 50.0 | 50.0 |
+| ViT-B/16, 1 image | 17.56 | 295.8 | 591.9 | 2.00 | 50.2 | 49.9 |
+| GPT-2, 1,024 tokens | 106.30 | 281.6 | 563.2 | 2.00 | 50.0 | 50.0 |
+| ResNet-50, 1 image | 4.09 | 233.1 | 436.3 | 1.87 | 50.0 | 49.8 |
+| MobileNetV2, 4 images | 1.20 | 87.0 | 125.3 | 1.44 | 69.7 | 69.7 |
+| Llama-2-7B, 1 new token | 6.61 | 2.9 | 4.8 | 1.66 | 50.0 | 25.0 |
+
+In layers with few rows, a tile is finished before the next weights are loaded, and the array waits. TWA fills its Edge Memory without a pause, while Base-600 can load new weights only after its waiting registers have become free.
+Depthwise layers (MobileNetV2) use every activation for only one output, so the second weight of TWA has nothing to compute there.
+
+Base-600 takes the rows of X in pairs and fills up an odd number of rows with a row of zeros. Like Fig. 5, the percentages leave out the reads of these zeros; the last column includes them. Only the matrix products are computed: no softmax, no normalization,
+no activation functions, and no output layer over the vocabulary of the language models. `board/workloads.py` lists all layers and how they are cut into pieces.
 
 ## Power and energy
 
@@ -111,9 +130,9 @@ AMD Vivado 2022.1, device xczu7ev-ffvc1156-2-e, all timing constraints met at a 
 | Base-2W | 1,024 | 19,315 | 75,660 | +0.018 | +0.006 |
 | TWA | 1,024 | 15,234 | 50,329 | +0.006 | +0.011 |
 
-## Register bits per cell of a TPU-style array, 256 x 256 cells, INT16 (model)
+## Register bits per PE of a TPU-style array, 256 x 256 PEs, INT16 (model, not part of the letter)
 
-|  | Bits per cell |
+|  | Bits per PE |
 |---|---|
 | one weight computes, one waits (original TPU) | 89.00 |
 | two weights compute, two wait | 121.00 |
@@ -123,25 +142,24 @@ AMD Vivado 2022.1, device xczu7ev-ffvc1156-2-e, all timing constraints met at a 
 
 | Place in the letter | Letter | Computed here |  |
 |---|---|---|---|
-| Table II, throughput (GMAC/s) | 307 614 614 614 | 307 614 614 614 | equal |
-| Table II, latency (us) | 109.38 55.17 55.60 55.60 | 109.38 55.17 55.60 55.60 | equal |
-| Table II, LUTs | 3,374 6,805 15,010 10,937 | 3,374 6,805 15,010 10,937 | equal |
-| Table II, FFs | 21,254 57,067 67,387 42,049 | 21,254 57,067 67,387 42,049 | equal |
-| Table II, BRAMs | 16 32 32 32 | 16 32 32 32 | equal |
-| Table II, URAMs (activations) | 15 29 15 15 | 15 29 15 15 | equal |
-| Table II, board power (W) | 15.07 22.62 19.80 20.01 | 15.07 22.62 19.80 20.01 | equal |
-| Table II, energy (pJ/MAC) | 49.05 36.82 32.22 32.56 | 49.05 36.82 32.22 32.56 | equal |
+| Abstract, conventional array and TWA (GMAC/s) | 307 614 | 307 614 | equal |
+| Table I, throughput (GMAC/s) | 307 614 614 614 | 307 614 614 614 | equal |
+| Table I, latency (us) | 109.38 55.17 55.60 55.60 | 109.38 55.17 55.60 55.60 | equal |
+| Table I, LUTs | 3,374 6,805 15,010 10,937 | 3,374 6,805 15,010 10,937 | equal |
+| Table I, FFs | 21,254 57,067 67,387 42,049 | 21,254 57,067 67,387 42,049 | equal |
+| Table I, BRAMs | 16 32 32 32 | 16 32 32 32 | equal |
+| Table I, URAMs (activations) | 15 29 15 15 | 15 29 15 15 | equal |
+| Table I, board power (W) | 15.07 22.62 19.80 20.01 | 15.07 22.62 19.80 20.01 | equal |
+| Table I, energy (pJ/MAC) | 49.05 36.82 32.22 32.56 | 49.05 36.82 32.22 32.56 | equal |
 | Fig. 4(b), GMAC/s from 64 activations | 307 307 614 614 | 307 307 614 614 | equal |
 | Fig. 4(c), FFs for the next weights | 0.9K 0.9K 33.7K 8.8K | 0.9K 0.9K 33.7K 8.8K | equal |
 | Fig. 4(d), LUTs for the next weights | 2 2 8.7K 4.7K | 2 2 8.7K 4.7K | equal |
 | Abstract, fewer LUTs and FFs than Base-2W | 27% 38% | 27% 38% | equal |
 | IV-A, TWA against Base-600 with 64 activations at 300, 400, 500, 600 MHz | 2.00 2.00 2.00 2.00 | 2.00 2.00 2.00 2.00 | equal |
-| IV-A, activations read for one product, Base-600 and TWA (MB) | 4.19 2.10 | 4.19 2.10 | equal |
 | IV-B, fewer FFs and LUTs for the next weights than Base-2W | 74% 46% | 74% 46% | equal |
 | IV-B, against Base-600: fewer FFs, more LUTs | 26% 61% | 26% 61% | equal |
 | IV-B, these LUTs as a share of the FPGA | 1.8% | 1.8% | equal |
 | IV-C, less power than Base-600, more than Base-2W (W) | 2.61 0.21 | 2.61 0.21 | equal |
-| IV-C, Base-600 with 64 activations (W), more than Base-300 | 22.05 46% | 22.05 46% | equal |
-| IV-C, less energy per MAC than Base-300 | 34% | 34% | equal |
-| IV-C, base power of the board (about 10 W) | 10 10 10 10 | 10 10 10 10 | equal |
-| IV-C, fewer register bits in a TPU-style array | 23% | 23% | equal |
+| IV-C, less energy per MAC than Base-600 and Base-300 | 12% 34% | 12% 34% | equal |
+| Fig. 5, speedup over Base-600 for the six workloads | 2.00 2.00 2.00 1.87 1.44 1.66 | 2.00 2.00 2.00 1.87 1.44 1.66 | equal |
+| Fig. 5, activation reads (% of Base-600) | 50 50 50 50 70 50 | 50 50 50 50 70 50 | equal |

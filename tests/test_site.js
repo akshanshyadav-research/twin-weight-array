@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), root = path.join(__dirname, ".
 let failed = 0;
 const lines = fs.readFileSync(path.join(root, "model/hardware_record.csv"), "utf8").trim().split("\n").slice(1).map(l => l.split(","));
 let same = 0;
-for (const [c, i, a1, a2, uses, act, even, odd] of lines) {              // names of the weights: 64 * tile + 32 * set + cell; the new tile starts with activation 25
+for (const [c, i, a1, a2, uses, act, even, odd] of lines) {              // names of the weights: 64 * tile + 32 * set + PE; the new tile starts with activation 25
   const s = c - i, k = Model.cell(s), name = r => 64 * r.tile + 32 * r.set + +i;
   let bus = [0, 0];                                                       // the word on a bus is in register A1 one cycle later
   for (let j = 0; j < 16; j++) { const w = Model.takes(c - j + 1); if (w >= 0) bus[j % 2] = 64 + 32 * w + j; }

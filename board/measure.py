@@ -1,17 +1,19 @@
-"""python3 measure.py <base300|base600|base2w|twa> <check|speed|power> [round] [--seed N] [--emulate]
+"""python3 measure.py <base300|base600|base2w|twa> <check|speed|workloads|power> [round] [--seed N] [--emulate]
 
 Runs one test of one array on the ZCU104 (PYNQ, as root) and prints one line that starts with JSON.
   check   every result of eight products is read back and compared with NumPy, then one weight bit is flipped on purpose (25 s)
   speed   throughput and latency at 300 to 600 MHz, and with fewer rows in X (35 to 50 s)
+  workloads   the matrix products of six language and vision workloads at 600 MHz, only base600 and twa (50 s)
   power   power of the whole board at 300 to 600 MHz (80 to 120 s; rounds 1, 2, 3)
 --emulate uses a board that exists only in software.  It tests the scripts, it measures nothing."""
 import argparse, json, os, sys, time
 import numpy as np
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-p.add_argument("array", choices=("base300", "base600", "base2w", "twa"));  p.add_argument("test", choices=("check", "speed", "power"));  p.add_argument("round", nargs="?", type=int, default=1)
+p.add_argument("array", choices=("base300", "base600", "base2w", "twa"));  p.add_argument("test", choices=("check", "speed", "workloads", "power"));  p.add_argument("round", nargs="?", type=int, default=1)
 p.add_argument("--seed", type=int, default=0, help="other random matrices");  p.add_argument("--emulate", action="store_true");  a = p.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__));  sys.path.insert(0, HERE)
+if a.test == "workloads" and a.array not in ("base600", "twa"): sys.exit("The workloads run on base600 and twa, the two arrays of Fig. 5.")
 if a.emulate:
     if a.test == "power": sys.exit("Power can only be measured on a real board.")
     sys.path.insert(0, HERE + "/emulated_board")
@@ -50,6 +52,14 @@ elif a.test == "speed":
         if a.array == "base600": out["speed"].append(dict(mhz=mhz, measured=f, half=1, **long_run(3, half=1)))
     for T in (64, 96, 128, 160, 192, 224, 256):                                              # fewer rows in X: does the loader keep up?
         b.load(Job(a.array, T=T, seed=a.seed + 6));  b.start(2000);  b.wait();  out["rows"].append(dict(T=T, rep=2000, min_cycles=b.job.least_cycles(), **b.result()))
+elif a.test == "workloads":
+    from workloads import OUTPUTS, pieces
+    out.update(measured_mhz=b.clock(600), logic_mhz=b.logic_mhz, runs=[]);  size = None
+    for p in pieces(a.array):                                                                # both arrays receive 64 activations per logic cycle
+        if size != (p["t"], p["b"], p["g"]):
+            size = (p["t"], p["b"], p["g"]);  b.load(Job(a.array, T=p["t"], K=64 * p["b"], M=OUTPUTS[a.array] * p["g"], seed=a.seed + 31))
+        b.start(p["n"], half=int(a.array == "base600"), pause=p["gap"]);  b.wait(120);  r = b.result()
+        out["runs"].append(dict(p, **r, all_checked=r["checked"] == p["n"] * 16 * b.job.sets))
 else:
     m = Meter();  m.start();  S = sensors();  temperature = [v for k, v in S.items() if k.startswith("temp")];  rails = {k: v for k, v in S.items() if isinstance(v, tuple)};  out["power"] = []
     rail_power = lambda: {k: read(v[0]) * read(v[1]) / 1e6 for k, v in rails.items()}

@@ -1,9 +1,9 @@
-"""Cycle-level model of the four arrays of the letter (INT16, 64 rows x 16 columns = 1,024 cells).
+"""Cycle-level model of the four arrays of the letter (INT16, 64 rows x 16 columns = 1,024 processing elements, PEs).
 
 One pass of the main loop is one cycle of the multipliers (a DSP cycle).  Every register that the letter names is an
-array here: the weight registers A1 and A2, the activation b and the partial sum P of every cell.  Activations enter only
-at the left column, a partial sum comes only from the cell below, and new weights come only from the place where the
-array keeps them.  The result is what leaves the cells at the top and nothing else.
+array here: the weight registers A1 and A2, the activation b and the partial sum P of every PE.  Activations enter only
+at the left column, a partial sum comes only from the PE below, and new weights come only from the place where the
+array keeps them.  The result is what leaves the PEs at the top and nothing else.
 
     import numpy as np; from twa_model import simulate
     r = simulate("TWA", X, W)          # X: T x K, W: K x M, K a multiple of 64, M a multiple of 32
@@ -18,10 +18,10 @@ While it computes, the model checks the statements of Section III of the letter 
 from types import SimpleNamespace
 import numpy as np
 
-N, CHAINS, COLUMNS = 16, 4, 16                 # cells per chain, chains per column, columns
+N, CHAINS, COLUMNS = 16, 4, 16                 # PEs per chain, chains per column, columns
 ROWS = N * CHAINS
 
-ARRAYS = {                                     # work:   weights that compute in a cell          clock:  DSP cycles per logic cycle
+ARRAYS = {                                     # work:   weights that compute in a PE            clock:  DSP cycles per logic cycle
     "Base-300": dict(work=1, clock=1, supply=64),       # supply: activations per logic cycle
     "Base-600": dict(work=1, clock=2, supply=128),
     "Base-2W":  dict(work=2, clock=2, supply=64),
@@ -35,19 +35,21 @@ PAUSE = {"Base-300": 41, "Base-600": 41, "Base-2W": 41, "TWA": 0}
 PIPELINE = {"Base-300": 4 + 2 + 15 + 21 + 3, "Base-600": 4 + 3 + 15 + 14 + 3, "Base-2W": 4 + 3 + 15 + 14 + 3, "TWA": 4 + 3 + 15 + 14 + 3}
 
 
-def logic_cycles(array, T, K, M, repeats=1, supply=None):
-    """Logic cycles that the test circuit needs for repeats * (T x K by K x M), as its counters report them."""
+def logic_cycles(array, T, K, M, repeats=1, supply=None, pause=0):
+    """Logic cycles that the test circuit needs for repeats * (T x K by K x M), as its counters report them.
+    pause: additional logic cycles between two tiles (only used for products with fewer than 8 rows)."""
     a = ARRAYS[array];  supply = supply or a["supply"]
     sweep = T * ROWS // supply                                   # logic cycles in which the activations of one tile enter
     load = PAUSE[array] + 64 * a["work"]                         # logic cycles until the next tile is ready
     tiles = repeats * (K // ROWS) * (M // (COLUMNS * a["work"]))
-    last = 0 if array == "Base-300" else sweep                   # the second sums of the last tile leave in one more sweep
+    last, pause_last = (0, 0) if array == "Base-300" else (sweep, pause)     # the second sums of the last tile leave in one more sweep
     slow = a["supply"] // supply                                 # 2 if Base-600 receives only 64 activations
+    step = max(sweep + pause, load);  step += step % slow        # from one tile to the next one; the slow supply starts a tile only in every second cycle
+    reads = (tiles * sweep + last) // slow                       # reads of the activation memory
     return SimpleNamespace(
-        total=(tiles - 1) * max(sweep, load) + sweep + last - (slow - 1) + PIPELINE[array],
-        first=(K // ROWS - 1) * max(sweep, load) + PIPELINE[array] - 16,     # until column 0 delivers the first result
-        reads=(tiles * sweep + last) // slow,                    # reads of the activation memory
-        waiting=(tiles - 1) * max(0, load - sweep) + (slow - 1) * ((tiles * sweep + last) // slow - 1))      # logic cycles without a read in between
+        total=(tiles - 1) * step + sweep + pause_last + last - (slow - 1) + PIPELINE[array],
+        first=(K // ROWS - 1) * step + PIPELINE[array] - 16,     # until column 0 delivers the first result
+        reads=reads, waiting=(tiles - 1) * (step - sweep) + pause_last + (slow - 1) * (reads - 1))           # logic cycles without a read in between
 
 
 def tile_starts(array, tiles, sweep, prefill=False):
@@ -55,29 +57,29 @@ def tile_starts(array, tiles, sweep, prefill=False):
     load = 64 * ARRAYS[array]["work"];  start, begin = [0], [-2 * load if prefill else -load]
     for k in range(1, tiles):
         free = begin[-1] + load                                  # the loader is free, and a place for this tile:
-        if array != "TWA": free = max(free, start[k - 1] + PAUSE[array])     # after the last tile change has passed all cells
-        elif k > 1: free = max(free, start[k - 2] + 41)          # after the tile before the last one has left its half of the Edge Memory
+        if array != "TWA": free = max(free, start[k - 1] + PAUSE[array])     # after the last tile change has passed all PEs
+        elif k > 1: free = max(free, start[k - 2] + 41)          # after the tile before the last one has left its region of the Edge Memory
         begin.append(free);  start.append(max(start[-1] + sweep, free + load))
     return np.array(start), np.array(begin)
 
 
 def simulate(array, X, W, supply=None, watch=None, prefill=False):
     """X @ W as the array computes it.  supply: activations per logic cycle (64 for Base-600 with the bandwidth of TWA).
-    watch: a function that sees all registers in every DSP cycle.  prefill: both halves of the Edge Memory are full before the first tile starts."""
+    watch: a function that sees all registers in every DSP cycle.  prefill: both regions of the Edge Memory are full before the first tile starts."""
     a = ARRAYS[array];  work, clock = a["work"], a["clock"];  supply = supply or a["supply"]
     X, W = np.asarray(X, np.int64), np.asarray(W, np.int64);  (T, K), M = X.shape, W.shape[1]
     blocks, groups = K // ROWS, M // (COLUMNS * work);  tiles = blocks * groups
     if blocks * ROWS != K or groups * COLUMNS * work != M: raise ValueError("K must be a multiple of 64 and M a multiple of 32")
-    stay = clock * ROWS // supply                                # DSP cycles that an activation stays at a cell (TWA: 2)
+    stay = clock * ROWS // supply                                # DSP cycles that an activation stays at a PE (TWA: 2)
     if T * stay % clock: raise ValueError("Base-600 needs an even number of rows in X")
     start, load = tile_starts(array, tiles, T * stay // clock, prefill);  start, load = start * clock, load * clock
     # weights as [tile, first or second weight, row, column]; the tiles of one group of output columns follow each other
     w = W.reshape(blocks, ROWS, groups, work, COLUMNS).transpose(2, 0, 3, 1, 4).reshape(tiles, work, ROWS, COLUMNS)
 
     row, col = np.arange(ROWS)[:, None], np.arange(COLUMNS)[None, :]
-    late = row % N + stay * col                                  # a cell starts one DSP cycle after the cell below, a column one step after its neighbor
+    late = row % N + stay * col                                  # a PE starts one DSP cycle after the PE below, a column one step after its neighbor
     A1, A2, b, P, used1, used2 = (np.zeros((ROWS, COLUMNS), np.int64) for _ in range(6))
-    edge, taken = np.zeros((2, 2, ROWS, COLUMNS), np.int64), np.ones((2, 2, ROWS, COLUMNS), bool)      # Edge Memory: two halves, two weights per cell
+    edge, taken = np.zeros((2, 2, ROWS, COLUMNS), np.int64), np.ones((2, 2, ROWS, COLUMNS), bool)      # Edge Memory: two regions, two weights per PE in each
     if work == 1: A1 = w[0, 0].copy()                            # the first tile already waits in A1
     Y = np.zeros((T, M), np.int64);  end = start[-1] + (T - 1) * stay + work
     c = SimpleNamespace(products=0, idle=0, activations=0, bus_words=0, one_bus_words=0, replaced=0)
@@ -89,7 +91,7 @@ def simulate(array, X, W, supply=None, watch=None, prefill=False):
                 assert taken[k % 2, n // 64, n % 64].all(), "the loader overwrites a weight that was not delivered yet"
                 edge[k % 2, n // 64, n % 64] = w[k, n // 64, n % 64];  taken[k % 2, n // 64, n % 64] = False
         if d < 0: continue
-        own = d - late                                           # every cell runs in its own time
+        own = d - late                                           # every PE runs in its own time
         k = np.searchsorted(start, own, side="right") - 1        # its tile
         at = own - start[k];  on = (k >= 0) & (at < T * stay);  t, turn = at // stay, at % stay      # its activation and how long that has been here
 
@@ -106,7 +108,7 @@ def simulate(array, X, W, supply=None, watch=None, prefill=False):
                 A1 = np.where(first, w[np.minimum(k + 1, tiles - 1), 0, row, col], A1)
             else:                                                # in cycle e: w0' -> A1;  in cycle e + 1: A1 -> A2 and w1' -> A1
                 take = first | second;  z = (at == 1).astype(int)
-                word = edge[k % 2, z, row, col] if array == "TWA" else w[k, z, row, col]     # Base-2W: from the cell's own waiting registers
+                word = edge[k % 2, z, row, col] if array == "TWA" else w[k, z, row, col]     # Base-2W: from the PE's own waiting registers
                 if array == "TWA":
                     taken[(k % 2)[take], z[take], np.broadcast_to(row, k.shape)[take], np.broadcast_to(col, k.shape)[take]] = True
                     per_chain = take.reshape(CHAINS, N, COLUMNS)

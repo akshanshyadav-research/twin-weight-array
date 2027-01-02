@@ -24,12 +24,12 @@ class Board:
         w = data(0x80000, tiles * blocks * 64 * 16 * (2 if two else 1)).reshape(tiles, blocks, 2 if two else 1, 64, 16)
         if self.array != "twa": w = w.reshape(tiles, blocks, -1, 4, 16, 16)[:, :, :, :, ::-1].reshape(w.shape)
         Y = np.einsum("tbr,gbsrc->gstc", X.reshape(T, blocks, 64), w, optimize=True)                 # group of outputs, weight set, row of X, column
-        out = {z: Y[:, 0, z::2] if fast else Y[:, z] for z in range(sets)};  half = r.get(0x1C, 0) & 1;  keep = r.get(0x20, 0)
+        out = {z: Y[:, 0, z::2] if fast else Y[:, z] for z in range(sets)};  half, pause = r.get(0x1C, 0) & 1, r.get(0x1C, 0) >> 1;  keep = r.get(0x20, 0)
         for z, y in out.items():
             for c, v in enumerate(signature(y.reshape(-1, 16))): r[0x80 + 0x40 * z + 4 * c] = int(v)
             if keep >> 31:
                 q = y[keep & 127].reshape(-1);  o = (0xC0000 | (z << 15)) // 4;  self.memory[o:o + 2 * q.size:2] = q & 0xFFFFFFFF;  self.memory[o + 1:o + 2 * q.size:2] = (q >> 32) & 0xFFFFFFFF
-        c = logic_cycles(TITLE[self.array], T, 64 * blocks, tiles * 16 * (2 if two else 1), repeats, 64 if half else None)
+        c = logic_cycles(TITLE[self.array], T, 64 * blocks, tiles * 16 * (2 if two else 1), repeats, 64 if half else None, pause)
         for a, v in ((0x40, c.total), (0x48, c.reads), (0x50, c.waiting)): r[a], r[a + 4] = v & 0xFFFFFFFF, v >> 32
         r[0x58], r[0x5C], r[0x60], r[0x08] = c.first, 0, repeats * 16 * sets, 2
 

@@ -20,27 +20,30 @@ This page describes how to run the four circuits of the letter on an AMD ZCU104 
 ```
 python3 board/run_from_pc.py 192.168.2.99 check       # every result is compared, 2 minutes
 python3 board/run_from_pc.py 192.168.2.99 speed       # throughput and latency, 3 minutes
+python3 board/run_from_pc.py 192.168.2.99 workloads   # six AI workloads on Base-600 and TWA, 2 minutes
 python3 board/run_from_pc.py 192.168.2.99 power       # power, three rounds, 18 minutes
-python3 board/run_from_pc.py 192.168.2.99 all         # everything, 23 minutes
+python3 board/run_from_pc.py 192.168.2.99 all         # everything, 25 minutes
 ```
 
-The script logs in to the Jupyter server of the board, copies the circuits and three Python files into the folder `twin_weight_array`, and compares the checksums. It copies only files that are missing or different, so the second run starts faster. It then runs one test after the other and stores the raw output in `results/my_board`.
+The script logs in to the Jupyter server of the board, copies the circuits and four Python files into the folder `twin_weight_array`, and compares the checksums. It copies only files that are missing or different, so the second run starts faster. It then runs one test after the other and stores the raw output in `results/my_board`.
 
 Expected output (the times are approximate, and the power depends on the board):
 
 ```
-  base300_check       25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
-  base600_check       25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
-  base2w_check        25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
-  twa_check           25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
-  base300_speed       34 s   307.2 GMAC/s, one product in 109.38 us, all results correct: yes
-  base600_speed       49 s   614.4 GMAC/s, one product in 55.17 us, all results correct: yes
-  base2w_speed        34 s   614.4 GMAC/s, one product in 55.60 us, all results correct: yes
-  twa_speed           34 s   614.4 GMAC/s, one product in 55.60 us, all results correct: yes
-  base300_power_1     78 s   15.07 W at 300 MHz, base power 10.04 W
-  base600_power_1    121 s   22.66 W at 600 MHz, base power 10.24 W
-  base2w_power_1      78 s   19.80 W at 600 MHz, base power 10.15 W
-  twa_power_1         78 s   20.02 W at 600 MHz, base power 10.14 W
+  base300_check         25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
+  base600_check         25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
+  base2w_check          25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
+  twa_check             25 s   1,048,576 results compared, 0 wrong, flipped weight bit noticed
+  base300_speed         34 s   307.2 GMAC/s, one product in 109.38 us, all results correct: yes
+  base600_speed         49 s   614.4 GMAC/s, one product in 55.17 us, all results correct: yes
+  base2w_speed          34 s   614.4 GMAC/s, one product in 55.60 us, all results correct: yes
+  twa_speed             34 s   614.4 GMAC/s, one product in 55.60 us, all results correct: yes
+  base600_workloads     50 s   79 matrix sizes, 161,580 products, all results correct: yes
+  twa_workloads         50 s   71 matrix sizes, 161,592 products, all results correct: yes
+  base300_power_1       78 s   15.07 W at 300 MHz, base power 10.04 W
+  base600_power_1      121 s   22.66 W at 600 MHz, base power 10.24 W
+  base2w_power_1        78 s   19.80 W at 600 MHz, base power 10.15 W
+  twa_power_1           78 s   20.02 W at 600 MHz, base power 10.14 W
 ```
 
 At the end, your numbers are printed next to those of the letter, and `results/my_board/TABLES.md` contains the same tables as [results/TABLES.md](../results/TABLES.md) for your board.
@@ -57,7 +60,7 @@ Copy the repository to the board and start the script there, in a terminal of th
 scp -r twin-weight-array xilinx@192.168.2.99:
 ssh xilinx@192.168.2.99
 cd twin-weight-array/board
-sudo ./run_on_board.sh check          # or speed, power, all; the names of single arrays can follow
+sudo ./run_on_board.sh check          # or speed, workloads, power, all; the names of single arrays can follow
 ```
 
 ## 5. What each test does
@@ -67,6 +70,8 @@ All tests multiply an activation matrix X (T × K) by a weight matrix W (K × M)
 **check** compares results. For DSP clocks of 300 and 600 MHz, it computes eight products: three with random numbers and one with the largest possible sums at each clock. Every one of the 8 × 131,072 results is read back with all 48 bits and compared with NumPy. Afterwards, one bit of one weight in the memory of the board is flipped. The test passes only if the circuit reports different results, and correct ones again after the bit has been restored.
 
 **speed** measures throughput and latency. At DSP clocks of 300, 400, 500, and 600 MHz, it first computes a single product (latency) and then repeats the product for three seconds without a pause (throughput). The time comes from a counter in the circuit that counts logic cycles, and the clock is measured on the FPGA. The circuit computes a signature of all results of every product and compares it with that of the first product, and the script compares the first one with the expected results. Base-600 runs a second time with only 64 activations per logic cycle, which shows that a faster clock alone brings no benefit. Finally, X gets fewer rows (T = 64 to 256), which shows from which size on the Weight Loader keeps up.
+
+**workloads** computes the matrix products of six language and vision workloads (Fig. 5 of the letter) on Base-600 and TWA. [workloads.py](workloads.py) lists every layer. A layer that is larger than the memories of the test circuit is cut into pieces, a smaller one is filled up with zeros, and every piece runs as often as it occurs in the workload. Both arrays run at a DSP clock of 600 MHz and receive 64 activations per logic cycle. The circuit compares the signature of every product, as in the speed test. The matrices are random, because the number of cycles does not depend on the values. The other functions of the networks (softmax, normalization, activation functions) and the output layer over the vocabulary of the language models are not included.
 
 **power** measures the power of the whole board with the sensor at its 12 V input (INA226). After a warm-up of eight seconds, every clock frequency runs for eleven seconds, and the power is averaged from second 1.5 to second 9. The base power is measured with the same circuit while its clock is almost stopped (6.25 MHz). Three rounds are averaged. The second round runs through the clock frequencies in reverse order, so that a slowly rising temperature does not favor one of them. Our three rounds differed by at most 0.15 W.
 
@@ -78,6 +83,7 @@ Base-300 uses the same clock settings, but its DSPs run at half of the frequency
 |---|---|
 | Latency | logic cycles of a single product / logic clock |
 | Throughput | repetitions × T × K × M / (logic cycles of the run / logic clock) |
+| Throughput of a workload | multiplications of all its layers / (logic cycles of all its runs / logic clock) |
 | Energy per MAC | mean board power / throughput |
 
 For TWA, one product takes 16,679 logic cycles. It consists of 64 tiles (K / 64 = 4 blocks of rows times M / 32 = 16 groups of columns). Each tile takes 256 logic cycles, one for each row of X. The sums of the second weights leave in one more pass of 256 logic cycles, and the pipeline of the test circuit adds 39: 64 × 256 + 256 + 39 = 16,679. At 300 MHz, this corresponds to 55.60 µs. The model computes the numbers of all arrays in the same way ([model/twa_model.py](../model/twa_model.py), function `logic_cycles`).
@@ -108,7 +114,7 @@ Every circuit consists of the array, its Accumulator, two on-chip memories for X
 | `0x08` | status: bit 0 = running, bit 1 = finished |
 | `0x0C`, `0x10`, `0x14` | rows of X per product − 1 (Base-600: pairs of rows), blocks of 64 rows of W − 1, groups of output columns − 1 |
 | `0x18` | number of repetitions of the product |
-| `0x1C` | bit 0: Base-600 receives only 64 activations per logic cycle; bits 8–1: additional pause between tiles (0 in all tests) |
+| `0x1C` | bit 0: Base-600 receives only 64 activations per logic cycle; bits 8–1: additional pause between tiles in logic cycles (8 for the products of the workloads with fewer than 8 rows, otherwise 0) |
 | `0x20` | bit 31: store the results of one group of output columns, bits 6–0: its number |
 | `0x40`/`0x44` | logic cycles of the run (64 bits) |
 | `0x48`/`0x4C` | reads of the activation memory (64 bits) |

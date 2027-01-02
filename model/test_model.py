@@ -7,7 +7,7 @@
 3. The cycle counts of the model are compared with all counters that were read from the board (results/raw).
 4. The register bits of a TPU-style array are counted.
 """
-import csv, json
+import csv, json, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -16,6 +16,9 @@ from register_bits import TABLE, bits, saving
 
 HERE = Path(__file__).resolve().parent
 RAW = HERE.parent / "results" / "raw"
+sys.path.insert(0, str(HERE.parent / "board"))
+from workloads import OUTPUTS
+
 FILES = {"Base-300": "base300", "Base-600": "base600", "Base-2W": "base2w", "TWA": "twa"}
 
 
@@ -33,7 +36,7 @@ def check_products():
     kinds = [("Base-300", None), ("Base-600", None), ("Base-600", 64), ("Base-2W", None), ("TWA", None)]
     cases = [(a, s, 256, 256, 512, 7) for a, s in kinds] + [(a, s, T, 128, 64, seed) for a, s in kinds for T in (64, 128, 192) for seed in (0, 1)]
     with ProcessPoolExecutor(5) as pool: done = list(pool.map(product, cases))
-    print("   X 256 x 256 by W 256 x 512    activations per   activations     logic    cells     results   wrong")
+    print("   X 256 x 256 by W 256 x 512    activations per   activations     logic      PEs     results   wrong")
     print("                                 logic cycle       read            cycles   idle")
     for (a, s, T, K, M, _), r, wrong in done[:5]:
         print(f"   {a:30}{s or ARRAYS[a]['supply']:8}{r.activations:18,}{logic_cycles(a, T, K, M, supply=s).total:14,}{100 * r.idle / (r.idle + r.products):7.0f} %{r.Y.size:12,}{wrong:8}")
@@ -41,7 +44,7 @@ def check_products():
     base, half, twa = done[1][1], done[2][1], done[4][1]
     assert twa.idle == 0 and twa.activations * 2 == base.activations and twa.bus_words == 1 and twa.one_bus_words == 2 and half.idle > 0.99 * half.products
     print(f"\n   {len(done)} products with {sum(r.Y.size for _, r, _ in done):,} results, 0 wrong.")
-    print(f"   TWA replaced {twa.replaced:,} weights while it computed. Each one was overwritten only after its last use, no cell was idle")
+    print(f"   TWA replaced {twa.replaced:,} weights while it computed. Each one was overwritten only after its last use, no PE was idle")
     print("   for a single DSP cycle, and no Weight Bus carried more than one weight per DSP cycle (one bus per chain would need two).\n")
 
 
@@ -76,17 +79,20 @@ def check_counters():
         one = [(dict(total=x["one_total"], first=x["one_first"]), 256, 1, None) for x, *_ in runs if "one_total" in x]
         rows = [(x, x["T"], x["rep"], None) for x in load(RAW / f"{name}_speed.txt")["rows"]]
         power = [(x, 256, x["checked"] // (16 * sets), 64 if x["half"] else None) for r in (1, 2, 3) for x in load(RAW / f"{name}_power_{r}.txt")["power"]]
-        for x, T, repeats, supply in runs + one + rows + power:
-            m = logic_cycles(array, T, 256, 512, repeats, supply)
+        runs = [(*r, 256, 512, 0) for r in runs + one + rows + power]
+        if (RAW / f"{name}_workloads.txt").exists():                         # the six workloads of Fig. 5: many matrix sizes, always 64 activations per logic cycle
+            runs += [(x, x["t"], x["n"], 64, 64 * x["b"], OUTPUTS[name] * x["g"], x["gap"]) for x in load(RAW / f"{name}_workloads.txt")["runs"]]
+        for x, T, repeats, supply, K, M, pause in runs:
+            m = logic_cycles(array, T, K, M, repeats, supply, pause)
             for key, value in (("total", m.total), ("first", m.first), ("lost", m.waiting), ("tokens", m.reads)):
                 if key in x: n += 1;  here += 1;  same += x[key] == value
         print(f"   {array:9} one product: {one[-1][0]['total']:6,} logic cycles measured, {logic_cycles(array, 256, 256, 512).total:6,} in the model;  {here} counters compared")
-    print(f"\n   {same} of {n} counters are equal.\n")
+    print(f"\n   {same:,} of {n:,} counters are equal.\n")
     assert same == n, "a counter differs"
 
 
 def check_bits():
-    print("4. Register bits per cell of a TPU-style array with 256 x 256 cells, INT16\n")
+    print("4. Register bits per PE of a TPU-style array with 256 x 256 PEs, INT16\n")
     for name, work, wait in TABLE: print(f"   {name:48}{bits(work, wait):8.2f}")
     print(f"\n   In-place replacement saves {100 * saving:.0f} % of the register bits of two working and two waiting weights.\n")
     assert round(100 * saving) == 23

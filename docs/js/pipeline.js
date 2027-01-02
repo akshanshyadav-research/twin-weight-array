@@ -89,7 +89,7 @@ var Pipeline = (function () {
       q.L = { y: A.y + A.h + 12, h: 22 }; q.X = { x: 0, y: A.y + 104, w: left, h: left }; q.W = { x: x, y: q.L.y + q.L.h + 34, w: aw, h: Math.round(aw / 2) }; q.count = { x: 0, y: q.W.y + q.W.h + 18, w: w };
       q.Z = { x: 0, y: q.count.y + 58, w: w, h: 50 + N * row + 8, row: row }; q.h = q.Z.y + q.Z.h + 2; q.names = { X: [0, q.X.y - 29], W: [0, q.W.y + 15], A: [0, q.S.y + 15], Y: [0, 15] };
     }
-    A.pitch = A.w / COLUMNS; A.gap = 5; A.row = (A.h - 3 * A.gap) / ROWS; A.cell = A.pitch * 0.6; A.side = A.pitch * 0.67; A.store = A.pitch * 0.24; return q;      // side, store: place and width of the next weights beside the cells
+    A.pitch = A.w / COLUMNS; A.gap = 5; A.row = (A.h - 3 * A.gap) / ROWS; A.cell = A.pitch * 0.6; A.side = A.pitch * 0.67; A.store = A.pitch * 0.24; return q;      // side, store: place and width of the next weights beside the PEs
   }
 
   /* ------------------------------------------------------------------ the stage */
@@ -153,12 +153,12 @@ var Pipeline = (function () {
         frame(out, 0, SUM, 1.6); if (group < 5) write("The results appear here.", Y.x + Y.w * 0.62, Y.y + Y.h / 2 + 5, "14px " + SANS, EDGE, "center");
       }
       if (job.hit) { [["#fff", 4], [BAD, 2]].forEach(function (k) { g.beginPath(); g.arc(W.x + W.w * (job.hit.m + 0.5) / M, W.y + W.h * (job.hit.k + 0.5) / K, 6, 0, 7); line(k[0], k[1]); }); }
-      title("1", L.names.X, L.wide ? "X: activations" : "X", "256 \u00d7 256"); title("2", L.names.W, L.wide ? "W: weights" : "W", "256 \u00d7 512"); title("3", L.names.A, job.name, "1,024 cells"); title("4", L.names.Y, "Y = X \u00b7 W", "256 \u00d7 512 results");
+      title("1", L.names.X, L.wide ? "X: activations" : "X", "256 \u00d7 256"); title("2", L.names.W, L.wide ? "W: weights" : "W", "256 \u00d7 512"); title("3", L.names.A, job.name, "1,024 PEs"); title("4", L.names.Y, "Y = X \u00b7 W", "256 \u00d7 512 results");
       if (L.wide) { var which = "row " + (row + 1), all = which + ", columns " + (block * ROWS + 1) + " to " + (block + 1) * ROWS; write(!on ? "256 rows" : width(all) < X.w + 8 ? all : which, X.x, X.y + X.h + 18, "13px " + SANS, SOFT); write(on ? "tile " + (tile + 1) + " of " + r.tiles : r.tiles + " tiles", W.x, W.y + W.h + 18, "13px " + SANS, SOFT); }
       return { y: s.y, row: Y.y + Y.h * (row + 0.5) / T, tile: t, out: out };
     }
 
-    /* ---- the streams between the parts.  In slow motion, one orange dot is one activation and arrives in the cycle in which its cell takes it. */
+    /* ---- the streams between the parts.  In slow motion, one orange dot is one activation and arrives in the cycle in which its PE takes it. */
     function streams(c, p, fast, m, clock) {
       var A = L.A, X = L.X, W = L.W, S = L.S, Y = L.Y, r = job.rec, d = c + p, x0 = X.x + X.w + 3, x1 = A.x - 5, y0 = m.y + (X.y + X.h / 2 - m.y) * fast, ahead = (L.wide ? 5 : 2) * r.stay, gap = r.stay / ahead, size = L.wide ? 1.9 : 1.2, calm = fast > 0.5, i, a, u;
       beam([x0, y0 - 2, x1, A.y], [x0, y0 + 2, x1, A.y + A.h], false, "rgba(224,123,26,.45)", "rgba(224,123,26,.12)"); g.fillStyle = ACT;
@@ -174,7 +174,7 @@ var Pipeline = (function () {
       else { beam([A.x, S.y - 3, m.out.x, Y.y + Y.h + 3], [A.x + A.w, S.y - 3, m.out.x + m.out.w, Y.y + Y.h + 3], true, "rgba(176,36,110,.16)", "rgba(176,36,110,.34)"); g.fillStyle = SUM; if (sums) for (i = 0; i < COLUMNS; i++) for (u = (move + i * 0.07) % 0.4; u < 1; u += 0.4) dot([columnX(i) + A.pitch / 2, S.y - 3, m.out.x + m.out.w * (i + 0.5) / COLUMNS, Y.y + Y.h + 3], u, 1.5, true); }
     }
 
-    /* ---- the 1,024 cells, the next weights beside them, Accumulators and Weight Loader */
+    /* ---- the 1,024 PEs, the next weights beside them, Accumulators and Weight Loader */
     function array(c, fast, on) {
       var A = L.A, r = job.rec, now = job.now, tile = newest(c), twin = r.work === 2, half = r.stay > r.work, slow = fast < 0.5, i, col, q, k, x, y, z;
       var fade = tile + 1 < r.tiles ? UI.ease(((c - tile * r.length) / r.length - 0.86) / 0.12) * (1 - 0.65 * fast) : 0, first = mix(NEW[0], OLD[0], fade), second = mix(NEW[1], OLD[1], fade);      // weights that will soon be old turn gray
@@ -186,7 +186,7 @@ var Pipeline = (function () {
         var s = c - r.stay * col, n = s < 0 ? 0 : Math.floor(s / r.length) + 1, gives = on && slow && s >= 0 && s - (n - 1) * r.length <= N; x = columnX(col) + A.side; y = rowY(k * N + N - 1); g.beginPath(); g.rect(x, y, A.store, N * A.row); fill("#f1f8f0");
         if (on && n < r.tiles) for (z = 0; z < 2; z++) { var f = clamp(c / r.clock - job.load.begin[n] - 64 * z - N * k + 1, 0, N) / N; g.fillStyle = z ? "#7fbf68" : "#bfe0b5"; g.fillRect(x, y + N * A.row * (1 - f), A.store, N * A.row * f); }
         g.beginPath(); g.rect(x, y, A.store, N * A.row); line(gives ? INK : MEM, gives ? 1.6 : 0.9);
-      } else {                                                      // the other arrays: one or two waiting weights beside every cell
+      } else {                                                      // the other arrays: one or two waiting weights beside every PE
         var full = [], empty = [], part = A.store / r.work; for (i = 0; i < ROWS; i++) for (col = 0; col < COLUMNS; col++) { q = i * COLUMNS + col; k = now.did[q] ? now.tile[q] + 1 : c < r.length ? 0 : r.tiles; for (z = 0; z < r.work; z++) (on && loaded(k, z, i, c) ? full : empty).push(columnX(col) + A.side + z * part, rowY(i)); }
         [[full, "#c6d0dc", "#7f8a98"], [empty, "#fff", FAINT]].forEach(function (f) { g.beginPath(); for (var j = 0; j < f[0].length; j += 2) g.rect(f[0][j] + 0.3, f[0][j + 1] + 0.6, part - 0.6, A.row - 1.4); fill(f[1]); line(f[2], 0.6); });
       }
@@ -207,9 +207,9 @@ var Pipeline = (function () {
       if (fast > 0.5) {                                             // too fast to read: a new state only every 0.13 s
         if (!held || held.id !== job.id || performance.now() - heldAt > 130) { held = { id: job.id, c: c }; for (i in now) held[i] = now[i].slice(); heldAt = performance.now(); } now = then = held; c = held.c; p = 0;
       } else { held = null; p = UI.move(p); }
-      /* columns: number of the cell, activation, A2, A1, product, sum, next weights */
+      /* columns: number of the PE, activation, A2, A1, product, sum, next weights */
       var tile = newest(c), wide = twin ? 0 : big ? 24 : 4, x = Z.x + 8, wA = 50, wS = big ? 102 : 96, b = x + 18, a2 = b + wA + 13, a1 = a2 + wA + 3, pr = a1 + wA + 14 + wide, su = big ? pr + 92 + wide : a1 + wA + 6 + wide, nx = su + wS + 9, wN = twin ? Math.min(41, (Z.x + Z.w - 11 - nx) / 2) : 0, words = wN > 34; if (!words) wN = Math.min(wN, 10);
-      box(Z.x, Z.y, Z.w, Z.h, 5); fill("#fff"); line(INK, 1.6); write(big ? "Inside the marked chain: 16 cells" : "The marked chain", x, Z.y + 20, "600 15px " + COND, INK);
+      box(Z.x, Z.y, Z.w, Z.h, 5); fill("#fff"); line(INK, 1.6); write(big ? "Inside the marked chain: 16 PEs" : "The marked chain", x, Z.y + 20, "600 15px " + COND, INK);
       function head(s, X, w, color) { write(s, X + w / 2, Z.y + 42, "12px " + SANS, color || SOFT, "center"); }
       head("activation", b, wA, ACT_TEXT); if (twin) head("weights A2, A1", a2, 2 * wA + 3, WEIGHT); else { head("weight", a2, wA, WEIGHT); head("waits", a1, wA); } if (big) head("product", pr, 84); head("sum", su, wS, SUM); if (words) head(own ? "Edge Memory" : "waiting", nx, 2 * wN + 3, own ? "#3d7429" : SOFT);
       function pill(v, X, Y, w, color) { box(X, Y - rh / 2 + 2, w, rh - 4, 9); fill(color); digits(v, X + w / 2, Y + 4, size, "#fff"); }
@@ -223,7 +223,7 @@ var Pipeline = (function () {
         var row = marked.chain * N + i, q = row * COLUMNS + col, y = Z.y + 50 + (N - 1 - i) * rh + rh / 2, did = now.did[q], has = now.tile[q], took = now.took[q], runs = did > 0, later = fast <= 0.5 && p > 0 && then.did[q] > 0, comes = later ? then.took[q] : 0;
         var after = runs ? has + 1 : c < r.length ? 0 : r.tiles, fresh = later && (!runs || then.row[q] !== now.row[q] || then.tile[q] !== has);      // after: the tile whose weights come next
         box(b - 3, y - rh / 2 + 0.5, su - b + wS + 6, rh - 1, 3); fill(did > 1 ? CELL : "#fffdf6"); line(did > 1 ? "#d9b84a" : "#ece3c4", 0.9); write(i, x + 12, y + 4, "11px " + MONO, EDGE, "right"); write("\u00d7", a2 - 6.5, y + 4.5, "13px " + SANS, did > 1 ? INK : FAINT, "center");
-        g.save(); g.beginPath(); g.rect(b - 2, y - rh / 2, wA + 4, rh); g.clip();                               // the activations run through the cells from left to right
+        g.save(); g.beginPath(); g.rect(b - 2, y - rh / 2, wA + 4, rh); g.clip();                               // the activations run through the PEs from left to right
         if (runs) pill(now.b[q], b + (fresh ? p * (wA + 6) : 0), y, wA, ACT); if (fresh) pill(then.b[q], b - (1 - p) * (wA + 6), y, wA, ACT); g.restore();
         if (twin) {
           g.globalAlpha = comes === 2 ? 1 - p : 1; if (runs && !(took === 1 && has === 0)) chip(now.A2[q], a2, y, wA, took === 1 ? has - 1 : has, 0, did === 2 ? "used" : ""); else empty(a2, y, wA);
@@ -237,7 +237,7 @@ var Pipeline = (function () {
         if (did === 1) write("idle", big ? pr + 84 : su + wS / 2, y + 4, "12px " + SANS, SOFT, big ? "right" : "center");
         if (did > 1) {
           if (big) { write("=", a1 + wA + 9 + wide / 2, y + 4, "13px " + SANS, INK, "center"); digits(now.b[q] * (did === 2 ? now.A2[q] : now.A1[q]), pr + 84, y + 4, size, INK, "right"); }
-          g.globalAlpha = i === N - 1 ? 1 - p : 1; pill(now.P[q], su, y - p * rh, wS, SUM); g.globalAlpha = 1;      // the sums climb by one cell per cycle
+          g.globalAlpha = i === N - 1 ? 1 - p : 1; pill(now.P[q], su, y - p * rh, wS, SUM); g.globalAlpha = 1;      // the sums climb by one PE per cycle
           if (i === N - 1) write((big ? "\u2191 to Y, row " : "\u2191 Y, row ") + (now.row[q] + 1) + ", column " + (Math.floor(has / r.blocks) * COLUMNS * r.work + (did >> 2) * COLUMNS + col + 1), su + wS, Z.y + 20, "12px " + SANS, SUM, "right");
         }
       }
@@ -282,12 +282,12 @@ var Pipeline = (function () {
       var r = job.rec, c = pos.c, twin = r.work === 2, plain = job.kind === "random"; function W(v) { return "<b class=\"w\">" + num(v) + "</b>"; }
       if (pos.sweep >= 1) return job.bad ? "<b>" + num(job.bad) + " results in column " + (job.hit.m + 1) + " of Y are wrong</b>, because the lowest bit of one weight in this column of W was flipped (red circle)." + (plain ? "" : " The picture looks the same, but the comparison finds the error.") : "<b>All 131,072 results are equal</b> to those of an ordinary multiplication." + (plain ? "" : " Neither X nor W shows the picture. It appears only in their product.");
       if (pos.sweep >= 0) return "Now the same product is computed by an ordinary multiplication, and every result of the array is compared with it.";
-      if (c === 0) return "The first activation, <b class=\"a\">" + num(job.X[0]) + "</b>, reaches the lowest cell and is multiplied by the weight " + W(job.used[0]) + ". The product is the beginning of the first sum.";
-      if (c === 1) return (twin ? "The same activation is multiplied by the second weight, " + W(job.used[COLUMNS]) + "." : r.stay > 1 ? "The activation is still there, but it has already been used. The lowest cell is idle." : "The next activation arrives in the lowest cell.") + " The first sum has moved up by one cell and grows by the next product.";
-      if (c < N - 1) return "In every DSP cycle, each sum moves up by one cell and grows by one product. The activations move on to the right, so every column starts a little later than the one before.";
-      if (c < Math.max(23, N - 1 + r.stay * (COLUMNS - 1))) return "The first sums have passed all 16 cells of their chains. The Accumulators (\u03a3) add up the four chains of each column, and the sums are written into Y.";
-      if (c < r.length - 4) return (r.stay > r.work ? "Every activation stays for two DSP cycles, but each cell has only one weight for it. All cells are idle half of the time." : "All 1,024 cells multiply in every DSP cycle" + (twin ? ", and every activation is used twice" : "") + ".") + " For every tile of W, the 256 rows of X pass through the array, 64 columns at a time.";
-      if (c < r.length + N + 3) return "The first tile is finished. " + (job.name === "TWA" ? "Cell by cell, the new weights arrive from the Edge Memory. Each one overwrites an old weight directly after its last use, and <b>no cell waits</b>." : twin ? "The next two weights have waited in registers beside every cell. Now they replace the old ones, cell by cell." : "The next weight has waited in register A1 of every cell. Now it moves to A2, cell by cell, and A1 is loaded again.");
+      if (c === 0) return "The first activation, <b class=\"a\">" + num(job.X[0]) + "</b>, reaches the lowest PE and is multiplied by the weight " + W(job.used[0]) + ". The product is the beginning of the first sum.";
+      if (c === 1) return (twin ? "The same activation is multiplied by the second weight, " + W(job.used[COLUMNS]) + "." : r.stay > 1 ? "The activation is still there, but it has already been used. The lowest PE is idle." : "The next activation arrives in the lowest PE.") + " The first sum has moved up by one PE and grows by the next product.";
+      if (c < N - 1) return "In every DSP cycle, each sum moves up by one PE and grows by one product. The activations move on to the right, so every column starts a little later than the one before.";
+      if (c < Math.max(23, N - 1 + r.stay * (COLUMNS - 1))) return "The first sums have passed all 16 PEs of their chains. The Accumulators (\u03a3) add up the four chains of each column, and the sums are written into Y.";
+      if (c < r.length - 4) return (r.stay > r.work ? "Every activation stays for two DSP cycles, but each PE has only one weight for it. All PEs are idle half of the time." : "All 1,024 PEs multiply in every DSP cycle" + (twin ? ", and every activation is used twice" : "") + ".") + " For every tile of W, the 256 rows of X pass through the array, 64 columns at a time.";
+      if (c < r.length + N + 3) return "The first tile is finished. " + (job.name === "TWA" ? "PE by PE, the new weights arrive from the Edge Memory. Each one overwrites an old weight directly after its last use, and <b>no PE waits</b>." : twin ? "The next two weights have waited in registers beside every PE. Now they replace the old ones, PE by PE." : "The next weight has waited in register A1 of every PE. Now it moves to A2, PE by PE, and A1 is loaded again.");
       return "Four tiles belong to each group of " + COLUMNS * r.work + " columns of Y. Every tile adds 64 products to each of their results" + (plain ? "." : ", and <b>the picture becomes clearer</b>.");
     }
 

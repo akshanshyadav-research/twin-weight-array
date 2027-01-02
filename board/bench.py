@@ -63,9 +63,10 @@ class Bench:
         self.job = job;  self.put(0x40000, job.activation_memory());  self.put(0x80000, job.weight_memory())
         for a, v in job.registers().items(): self.write(a, v)
 
-    def start(self, repeats, keep=None, half=0):
-        """half = 1: Base-600 receives only 64 activations per logic cycle.  keep: store the results of this group of output columns."""
-        self.write(0x18, repeats);  self.write(0x1C, half);  self.write(0x20, 0 if keep is None else (1 << 31) | keep);  self.write(0x04, 1)
+    def start(self, repeats, keep=None, half=0, pause=0):
+        """half = 1: Base-600 receives only 64 activations per logic cycle.  keep: store the results of this group of output columns.
+        pause: additional logic cycles between two tiles."""
+        self.write(0x18, repeats);  self.write(0x1C, pause << 1 | half);  self.write(0x20, 0 if keep is None else (1 << 31) | keep);  self.write(0x04, 1)
 
     def done(self): return bool(self.read(0x08) & 2)
     def wait(self, limit=60):
